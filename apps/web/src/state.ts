@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus } from '@belote/engine';
+import { MODES, isModeId, isVariant } from '@belote/engine';
+import type { ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus, Variant } from '@belote/engine';
 import type { GameSource } from './game/source';
 
 /** Version démo : une seule page, sans serveur (jeu contre l'IA uniquement). */
@@ -25,8 +26,11 @@ export interface AppState {
   online: OnlineStats | null;
   connected: boolean;
   authOpen: boolean;
+  settingsOpen: boolean;
   toast: { id: number; text: string; tone?: 'error' | 'info' } | null;
   lastMode: ModeId;
+  /** Variante affichée (belote / coinche) : partagée par l'accueil, le classement et l'entraînement. */
+  variant: Variant;
 }
 
 function createStore<T extends object>(initial: T) {
@@ -70,6 +74,27 @@ export const safeStorage = {
   },
 };
 
+function initialMode(): ModeId {
+  const m = safeStorage.get('ba.mode');
+  return isModeId(m) ? m : 'rapide';
+}
+
+function initialVariant(): Variant {
+  const v = safeStorage.get('ba.variant');
+  return isVariant(v) ? v : MODES[initialMode()].variant;
+}
+
+/** Même cadence dans l'autre variante (Rapide belote ↔ Rapide coinche). */
+export function sameSpeedIn(mode: ModeId, variant: Variant): ModeId {
+  const speed = mode.replace('coinche-', '');
+  return (variant === 'coinche' ? `coinche-${speed}` : speed) as ModeId;
+}
+
+export function setVariant(v: Variant) {
+  safeStorage.set('ba.variant', v);
+  store.set((s) => ({ variant: v, lastMode: sameSpeedIn(s.lastMode, v) }));
+}
+
 function loadSession(): Session | null {
   if (DEMO) return null;
   try {
@@ -90,8 +115,10 @@ export const store = createStore<AppState>({
   online: null,
   connected: false,
   authOpen: false,
+  settingsOpen: false,
   toast: null,
-  lastMode: (safeStorage.get('ba.mode') as ModeId) || 'rapide',
+  lastMode: initialMode(),
+  variant: initialVariant(),
 });
 
 export function useApp<R>(sel: (s: AppState) => R): R {

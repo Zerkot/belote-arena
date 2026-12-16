@@ -36,7 +36,7 @@ export class LocalGame implements GameSource {
       this.names = saved.names;
       this.id = saved.id;
     } else {
-      this.state = createGame({ targetScore: mode.targetScore }, Math.random);
+      this.state = createGame({ targetScore: mode.targetScore, variant: mode.variant ?? 'belote' }, Math.random);
       const pool = NAMES.slice().sort(() => Math.random() - 0.5);
       this.names = [loadPractice().name, pool[0]!, pool[1]!, pool[2]!];
       this.id = `local-${Date.now()}`;

@@ -51,7 +51,7 @@ export class GameRoom {
     private onFinish: (room: GameRoom, info: GameOverInfo) => void,
     private timings = TIMINGS,
   ) {
-    this.state = createGame({ targetScore: mode.targetScore }, cryptoRng);
+    this.state = createGame({ targetScore: mode.targetScore, variant: mode.variant }, cryptoRng);
     if (kind === 'ranked' && seats.every((s) => s.rating)) {
       const r = seats.map((s) => s.rating!);
       this.previews = previewDeltas([
@@ -116,7 +116,7 @@ export class GameRoom {
     } catch (e) {
       console.error('[room] erreur IA, carte de secours', e);
       const v = viewFor(this.state, seat);
-      if (v.bidOptions) applyAction(this.state, seat, { type: 'bid', take: false });
+      if (v.bidOptions || v.auctionOptions) applyAction(this.state, seat, { type: 'pass' });
       else applyAction(this.state, seat, { type: 'play', card: v.legal[0]! });
     }
     this.step();
@@ -127,6 +127,13 @@ export class GameRoom {
     s.timeouts += 1;
     // 2 délais dépassés d'affilée (ou déconnecté) : l'IA prend le relais
     if (s.timeouts >= 2 || !s.connected) s.afk = true;
+    // Aux enchères, un simple retard vaut « passe » : l'IA n'annonce pas à la place du joueur
+    const v = viewFor(this.state, seat);
+    if (!s.afk && (v.bidOptions || v.auctionOptions) && actorToPlay(this.state) === seat) {
+      applyAction(this.state, seat, { type: 'pass' });
+      this.step();
+      return;
+    }
     this.autoPlay(seat, 'normal');
   }
 

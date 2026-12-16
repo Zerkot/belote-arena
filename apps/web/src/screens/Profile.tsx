@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_RATING, MODES, MODE_IDS, ModeId, ProfileResponse, UserStats } from '@belote/engine';
+import { DEFAULT_RATING, MODES, MODE_IDS, ModeId, ProfileResponse, UserStats, modeLabel } from '@belote/engine';
 import { api } from '../api';
 import { DEMO, go, useApp } from '../state';
 import { loadPractice } from '../game/practice';
@@ -50,7 +50,7 @@ export function Profile() {
                   const r = data.ratings.find((x) => x.mode === m);
                   return (
                     <button key={m} className={`rating-card${mode === m ? ' on' : ''}`} onClick={() => setMode(m)}>
-                      <span className="rc-mode">{MODES[m].name}</span>
+                      <span className="rc-mode">{modeLabel(m)}</span>
                       {r ? (
                         <>
                           <span className="rc-val">
@@ -70,7 +70,7 @@ export function Profile() {
                 })}
               </div>
               <div className="panel">
-                <h2>Évolution · {MODES[mode].name}</h2>
+                <h2>Évolution · {modeLabel(mode)}</h2>
                 <RatingChart points={withStart(data.history.filter((h) => h.mode === mode))} />
               </div>
               <StatsGrid stats={data.stats} games={data.ratings.reduce((s, r) => s + r.games, 0)} wins={data.ratings.reduce((s, r) => s + r.wins, 0)} label="Parties classées" />
@@ -91,7 +91,7 @@ export function Profile() {
                       </span>
                       <span className="rg-side">
                         <small>
-                          {MODES[g.mode]?.name ?? g.mode} · {g.ranked ? 'classée' : 'amicale'}
+                          {MODES[g.mode] ? modeLabel(g.mode) : g.mode} · {g.ranked ? 'classée' : 'amicale'}
                         </small>
                         {g.delta !== null && <RatingDelta delta={g.delta} />}
                       </span>

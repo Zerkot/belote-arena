@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MODES } from '@belote/engine';
+import { MODES, modeLabel } from '@belote/engine';
 import { net } from '../net';
 import { useApp } from '../state';
 import { Dialog } from '../ui/Dialog';
@@ -30,7 +30,7 @@ export function QueueOverlay() {
           </div>
           <div className="q-text">
             <b>
-              {q.ranked ? 'Classée' : 'Partie rapide'} · {MODES[q.mode].name}
+              {q.ranked ? 'Classée' : 'Partie rapide'} · {modeLabel(q.mode)}
             </b>
             <span>
               {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')} ·{' '}

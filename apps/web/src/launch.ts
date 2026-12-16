@@ -1,5 +1,5 @@
 // Démarrer / reprendre / quitter une partie.
-import { BotLevel, MODES } from '@belote/engine';
+import { BotLevel, MODES, Variant } from '@belote/engine';
 import { LocalGame, LocalSave } from './game/local';
 import { OnlineGame } from './game/online';
 import { net } from './net';
@@ -46,10 +46,10 @@ function attachLocal(g: LocalGame) {
   go('game');
 }
 
-export function startPractice(level: BotLevel) {
+export function startPractice(level: BotLevel, variant: Variant = 'belote') {
   store.get().game?.leave();
   pendingHot = null;
-  attachLocal(new LocalGame(level, { ...MODES.rapide, targetScore: 1001 }));
+  attachLocal(new LocalGame(level, variant === 'coinche' ? MODES['coinche-rapide'] : { ...MODES.rapide, targetScore: 1001 }));
 }
 
 export function resumeLocal() {

@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Card, HandResult, MODES, PROVISIONAL_RD, PlayerView, RoomMeta, SUIT_NAME, SUIT_SYMBOL, SeatPlayer, Suit, Team, isRed, teamOf, tierFor,
+  AuctionBid, Card, Contract, HandResult, MODES, PROVISIONAL_RD, PlayerView, RoomMeta, SUIT_NAME, SUIT_SYMBOL, SeatPlayer, Suit, TRUMP_NAME, Team, Trump,
+  VARIANT_NAME, contractLabel, isRed, isSuit, teamOf, tierFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
-import { CardBack, CardFace, SuitIcon } from './Card';
+import { CardBack, CardFace, SuitIcon, TrumpIcon } from './Card';
+import { store } from '../state';
+import { GearIcon } from '../screens/Settings';
 import { isMuted, playBeloteSound, playCardSound, playLoseSound, playTurnSound, playWinSound, setMuted } from '../sound';
 import { TierBadge, RatingDelta } from '../ui/Tier';
 import { Dialog } from '../ui/Dialog';
@@ -105,9 +108,9 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
       if (e.target instanceof HTMLInputElement) return;
       const n = Number(e.key);
       if (n >= 1 && n <= view.hand.length) onCard(view.hand[n - 1]!);
-      if (e.key === ' ' && view.bidOptions) {
+      if (e.key === ' ' && (view.bidOptions || view.auctionOptions)) {
         e.preventDefault();
-        source.act({ type: 'bid', take: false });
+        source.act({ type: 'pass' });
       }
     };
     window.addEventListener('keydown', on);
@@ -138,7 +141,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
   const myTeam = teamOf(me) as Team;
   const them = (1 - myTeam) as Team;
   const takerName = view.taker !== null ? meta.players[view.taker]?.name : null;
-  const bidding = view.phase === 'bidding1' || view.phase === 'bidding2';
+  const bidding = view.phase === 'bidding1' || view.phase === 'bidding2' || view.phase === 'auction';
   const meP = meta.players[me]!;
   const afk = !meP.connected && source.kind === 'online' && !over;
 
@@ -147,15 +150,31 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
       <header className="tbar">
         <ScoreBoard view={view} myTeam={myTeam} them={them} />
         <div className="tinfo">
-          {view.trump ? (
-            <span className="trump-chip" title={`Atout ${SUIT_NAME[view.trump]}`}>
-              Atout <SuitIcon suit={view.trump} /> <small>{takerName ? `· ${shortName(takerName)}` : ''}</small>
+          {view.trump && view.contract ? (
+            <span className="trump-chip" title={`Contrat ${contractLabel(view.contract.value)} ${TRUMP_NAME[view.trump]}`}>
+              {contractLabel(view.contract.value)} <TrumpIcon trump={view.trump} />
+              {view.contract.coinche > 1 && <em className="coinche-tag">×{view.contract.coinche}</em>}
+              <small>{takerName ? `· ${shortName(takerName)}` : ''}</small>
+            </span>
+          ) : view.trump ? (
+            <span className="trump-chip" title={`Atout ${TRUMP_NAME[view.trump]}`}>
+              Atout <TrumpIcon trump={view.trump} /> <small>{takerName ? `· ${shortName(takerName)}` : ''}</small>
+            </span>
+          ) : view.phase === 'auction' ? (
+            <span className="trump-chip muted">
+              Enchères
+              {view.contract && (
+                <>
+                  {' '}· {contractLabel(view.contract.value)} <TrumpIcon trump={view.contract.trump} />
+                  {view.contract.coinche > 1 && <em className="coinche-tag">×{view.contract.coinche}</em>}
+                </>
+              )}
             </span>
           ) : (
             <span className="trump-chip muted">Enchères · tour {view.phase === 'bidding2' ? 2 : 1}</span>
           )}
           <span className="mode-chip">
-            {kindLabel(meta)} · {MODES[meta.mode].name}
+            {kindLabel(meta)} · {VARIANT_NAME[MODES[meta.mode].variant]} {MODES[meta.mode].name}
           </span>
         </div>
         <div className="tactions">
@@ -181,6 +200,9 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
                 <path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               )}
             </svg>
+          </button>
+          <button className="icon" onClick={() => store.set({ settingsOpen: true })} aria-label="Style des cartes" title="Style des cartes">
+            <GearIcon />
           </button>
           <button className="icon" onClick={() => (over ? onExit() : setConfirmQuit(true))} aria-label="Quitter" title="Quitter">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -266,6 +288,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         </div>
 
         {bidding && view.bidOptions && <BidPanel view={view} onBid={(take, suit) => source.act(take ? { type: 'bid', take: true, suit } : { type: 'bid', take: false })} />}
+        {view.auctionOptions && <AuctionPanel key={`${view.handNumber}-${view.auction.length}`} view={view} act={(a) => source.act(a)} />}
 
         <AnimatePresence>
           {view.phase === 'handEnd' && view.lastResult && (
@@ -374,7 +397,11 @@ function SeatBadge({
 }: { pos: (typeof POS)[number]; player: SeatPlayer; view: PlayerView; meta: RoomMeta; seat: number; offset: number; call: string | null }) {
   const active = view.turn === seat;
   const lastBid = [...view.bids].reverse().find((b) => b.seat === seat);
+  const lastAuction = [...view.auction].reverse().find((b) => b.seat === seat);
   const bidding = view.phase === 'bidding1' || view.phase === 'bidding2';
+  const auction = view.phase === 'auction';
+  const bubble = call ?? (bidding && lastBid ? (lastBid.take ? `Prend ${SUIT_SYMBOL[lastBid.suit!]}` : 'Passe') : auction && lastAuction ? auctionWord(lastAuction) : null);
+  const bubbleTake = bidding ? !!lastBid?.take : auction && !!lastAuction && lastAuction.kind !== 'pass';
   const isTaker = view.taker === seat;
   const tier = player.rating !== null ? tierFor(player.rating) : null;
   const count = view.handCounts[seat] ?? 0;
@@ -411,8 +438,8 @@ function SeatBadge({
         </span>
       </div>
       {isTaker && view.trump && (
-        <span className={`taker-chip ${isRed(view.trump) ? 'red' : ''}`} title="Preneur">
-          {SUIT_SYMBOL[view.trump]}
+        <span className={`taker-chip ${isSuit(view.trump) && isRed(view.trump) ? 'red' : ''}${isSuit(view.trump) ? '' : ' txt'}`} title="Preneur">
+          {isSuit(view.trump) ? SUIT_SYMBOL[view.trump] : view.trump}
         </span>
       )}
       {pos !== 'bottom' && count > 0 && (
@@ -425,21 +452,30 @@ function SeatBadge({
         </div>
       )}
       <AnimatePresence>
-        {(call || (bidding && lastBid)) && (
+        {bubble && (
           <motion.span
-            key={call ?? `${lastBid?.round}-${lastBid?.take}`}
-            className={`bubble${call ? ' call' : ''}${lastBid?.take ? ' take' : ''}`}
+            key={bubble}
+            className={`bubble${call ? ' call' : ''}${bubbleTake ? ' take' : ''}${lastAuction && auction && lastAuction.kind !== 'bid' && lastAuction.kind !== 'pass' ? ' coinche' : ''}`}
             initial={{ scale: 0.4, opacity: 0, y: 6 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.6, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 520, damping: 26 }}
           >
-            {call ?? (lastBid!.take ? `Prend ${SUIT_SYMBOL[lastBid!.suit!]}` : 'Passe')}
+            {bubble}
           </motion.span>
         )}
       </AnimatePresence>
     </div>
   );
+}
+
+const TRUMP_GLYPH: Record<Trump, string> = { S: '♠', H: '♥', D: '♦', C: '♣', TA: 'TA', SA: 'SA' };
+
+function auctionWord(b: AuctionBid): string {
+  if (b.kind === 'pass') return 'Passe';
+  if (b.kind === 'coinche') return 'Coinche !';
+  if (b.kind === 'surcoinche') return 'Surcoinche !';
+  return `${contractLabel(b.value!)} ${TRUMP_GLYPH[b.trump!]}`;
 }
 
 function avatarColor(name: string) {
@@ -548,6 +584,77 @@ function BidPanel({ view, onBid }: { view: PlayerView; onBid: (take: boolean, su
   );
 }
 
+const TRUMP_CHOICES: Trump[] = ['S', 'H', 'D', 'C', 'TA', 'SA'];
+
+function AuctionPanel({ view, act }: { view: PlayerView; act: (a: import('@belote/engine').Action) => void }) {
+  const o = view.auctionOptions!;
+  const [idx, setIdx] = useState(0);
+  const value = o.values[Math.min(idx, o.values.length - 1)];
+  const c = view.contract;
+  return (
+    <motion.div
+      className="bidpanel auction"
+      initial={{ y: 30, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+    >
+      {o.canSurcoinche ? (
+        <p className="auction-note">
+          Ton contrat <b>{contractLabel(c!.value)}</b> <TrumpIcon trump={c!.trump} /> est coinché !
+        </p>
+      ) : (
+        value !== undefined && (
+          <>
+            <div className="stepper" role="group" aria-label="Valeur de l'enchère">
+              <button className="btn ghost" onClick={() => setIdx((i) => Math.max(0, i - 1))} disabled={idx === 0} aria-label="Moins">
+                −
+              </button>
+              <b className="stepper-val" aria-live="polite">
+                {contractLabel(value)}
+              </b>
+              <button className="btn ghost" onClick={() => setIdx((i) => Math.min(o.values.length - 1, i + 1))} disabled={idx >= o.values.length - 1} aria-label="Plus">
+                +
+              </button>
+            </div>
+            <div className="suit-choices six">
+              {TRUMP_CHOICES.map((t) => (
+                <button
+                  key={t}
+                  className={`btn suitbtn ${isSuit(t) && isRed(t) ? 'red' : ''}${isSuit(t) ? '' : ' txt'}`}
+                  onClick={() => act({ type: 'contract', value, trump: t })}
+                  aria-label={`Annoncer ${contractLabel(value)} ${TRUMP_NAME[t]}`}
+                  title={`${contractLabel(value)} ${TRUMP_NAME[t]}`}
+                >
+                  {TRUMP_GLYPH[t]}
+                </button>
+              ))}
+            </div>
+          </>
+        )
+      )}
+      <div className="row center auction-actions">
+        {o.canCoinche && (
+          <button className="btn danger big" onClick={() => act({ type: 'coinche' })}>
+            Coinche !
+          </button>
+        )}
+        {o.canSurcoinche && (
+          <button className="btn danger big" onClick={() => act({ type: 'surcoinche' })}>
+            Surcoinche !
+          </button>
+        )}
+        <button className="btn ghost big" onClick={() => act({ type: 'pass' })}>
+          {o.canSurcoinche ? 'Jouer' : 'Passer'}
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+export function contractText(c: Contract) {
+  return `${contractLabel(c.value)} ${TRUMP_NAME[c.trump]}${c.coinche === 2 ? ' coinché' : c.coinche === 4 ? ' surcoinché' : ''}`;
+}
+
 function HandSummary({ result, myTeam, meta, onSkip }: { result: HandResult; myTeam: Team; meta: RoomMeta; onSkip?: () => void }) {
   const them = (1 - myTeam) as Team;
   let title = '';
@@ -594,7 +701,17 @@ function HandSummary({ result, myTeam, meta, onSkip }: { result: HandResult; myT
       ) : (
         <>
           <p className="sum-sub">
-            {result.taker === meta.mySeat ? 'Tu as pris' : `${meta.players[result.taker!]?.name.replace(' (IA)', '')} a pris`} à <SuitIcon suit={result.trump!} />
+            {result.contract ? (
+              <>
+                {result.taker === meta.mySeat ? 'Ton contrat' : `Contrat de ${meta.players[result.taker!]?.name.replace(' (IA)', '')}`} : {contractLabel(result.contract.value)}{' '}
+                <TrumpIcon trump={result.trump!} />
+                {result.contract.coinche > 1 && <em className="coinche-tag">{result.contract.coinche === 2 ? 'coinché' : 'surcoinché'}</em>}
+              </>
+            ) : (
+              <>
+                {result.taker === meta.mySeat ? 'Tu as pris' : `${meta.players[result.taker!]?.name.replace(' (IA)', '')} a pris`} à <TrumpIcon trump={result.trump!} />
+              </>
+            )}
           </p>
           {row(myTeam, 'Nous')}
           {row(them, 'Eux')}

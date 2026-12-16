@@ -2,7 +2,7 @@ import { io, Socket } from 'socket.io-client';
 import type { GameOverInfo, GameUpdate, ModeId, OnlineStats, PrivateLobby, QueueStatus } from '@belote/engine';
 import { refreshMe } from './api';
 import { OnlineGame } from './game/online';
-import { DEMO, SERVER_URL, go, saveSession, store, toast } from './state';
+import { DEMO, SERVER_URL, go, safeStorage, saveSession, store, toast } from './state';
 
 let socket: Socket | null = null;
 
@@ -68,6 +68,7 @@ export const net = {
   joinQueue(mode: ModeId, ranked: boolean) {
     if (!socket) return toast('Connecte-toi pour jouer en ligne', 'error');
     store.set({ lastMode: mode });
+    safeStorage.set('ba.mode', mode);
     socket.emit('queue:join', { mode, ranked });
   },
   leaveQueue() {

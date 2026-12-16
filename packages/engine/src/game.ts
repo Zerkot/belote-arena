@@ -1,9 +1,11 @@
-// Moteur de belote classique (4 joueurs, 2 équipes, retourne + 2 tours d'enchères).
+// Moteur de belote : belote classique (retourne + 2 tours d'enchères) et belote coinchée
+// (enchères 80 → 160 / capot, Tout Atout, Sans Atout, coinche et surcoinche).
 // Le moteur est pur et sérialisable : le serveur fait autorité, le client l'utilise pour le mode hors-ligne.
 
 import {
-  Card, Rng, Suit, SUITS, cardPoints, cardStrength, fullDeck, isCard, rankOf, shuffle, sortHand, suitOf,
+  Card, Rng, Suit, SUITS, Trump, cardPoints, cardStrength, fullDeck, isCard, isSuit, isTrump, rankOf, shuffle, sortHand, suitOf,
 } from './cards.js';
+import type { Variant } from './modes.js';
 
 export type Seat = number; // 0..3 — le joueur suivant est (seat + 1) % 4
 export type Team = 0 | 1;
@@ -14,11 +16,34 @@ export const partnerOf = (s: Seat): Seat => (s + 2) % 4;
 export interface GameConfig {
   /** Score à atteindre pour gagner la partie (501, 1000…). */
   targetScore: number;
+  /** Variante (belote classique par défaut). */
+  variant?: Variant;
 }
 
-export type Phase = 'bidding1' | 'bidding2' | 'playing' | 'trickEnd' | 'handEnd' | 'gameOver';
+export type Phase = 'bidding1' | 'bidding2' | 'auction' | 'playing' | 'trickEnd' | 'handEnd' | 'gameOver';
 
 export interface BidRecord { seat: Seat; round: 1 | 2; take: boolean; suit?: Suit }
+
+/** Coinche : paliers d'enchères (250 = capot). */
+export const CONTRACT_VALUES: readonly number[] = [80, 90, 100, 110, 120, 130, 140, 150, 160, 250];
+export const CAPOT_VALUE = 250;
+export const contractLabel = (v: number) => (v === CAPOT_VALUE ? 'Capot' : String(v));
+
+export interface AuctionBid { seat: Seat; kind: 'pass' | 'bid' | 'coinche' | 'surcoinche'; value?: number; trump?: Trump }
+export interface Contract {
+  seat: Seat;
+  value: number;
+  trump: Trump;
+  /** 1 = normal, 2 = coinché, 4 = surcoinché. */
+  coinche: 1 | 2 | 4;
+  coinchedBy: Seat | null;
+}
+export interface AuctionOptions {
+  /** Paliers encore disponibles (vide si plus aucune enchère possible). */
+  values: number[];
+  canCoinche: boolean;
+  canSurcoinche: boolean;
+}
 export interface TrickCard { seat: Seat; card: Card }
 export interface CompletedTrick { leader: Seat; cards: TrickCard[]; winner: Seat; points: number }
 
@@ -29,8 +54,10 @@ export interface HandResult {
   dealer: Seat;
   allPassed: boolean;
   taker: Seat | null;
-  trump: Suit | null;
-  turned: Card;
+  trump: Trump | null;
+  turned: Card | null;
+  /** Coinche : le contrat joué. */
+  contract: Contract | null;
   /** Points de cartes (avec dix de der, ou 252 en cas de capot). */
   cardPoints: [number, number];
   beloteTeam: Team | null;
@@ -57,9 +84,12 @@ export interface GameState {
   dealer: Seat;
   hands: Card[][];
   stock: Card[];
-  turned: Card;
+  /** Belote : la retourne. Coinche : null (tout est distribué). */
+  turned: Card | null;
   bids: BidRecord[];
-  trump: Suit | null;
+  auction: AuctionBid[];
+  contract: Contract | null;
+  trump: Trump | null;
   taker: Seat | null;
   turn: Seat;
   leader: Seat;
@@ -80,7 +110,13 @@ export interface GameState {
 export type Action =
   | { type: 'bid'; take: false }
   | { type: 'bid'; take: true; suit?: Suit }
+  | { type: 'pass' }
+  | { type: 'contract'; value: number; trump: Trump }
+  | { type: 'coinche' }
+  | { type: 'surcoinche' }
   | { type: 'play'; card: Card };
+
+export const variantOf = (s: { config: GameConfig }): Variant => s.config.variant ?? 'belote';
 
 export class IllegalAction extends Error {}
 
@@ -96,8 +132,10 @@ export function createGame(config: GameConfig, rng: Rng, firstDealer?: Seat): Ga
     dealer,
     hands: [[], [], [], []],
     stock: [],
-    turned: '7S',
+    turned: null,
     bids: [],
+    auction: [],
+    contract: null,
     trump: null,
     taker: null,
     turn: nextSeat(dealer),
@@ -122,8 +160,9 @@ export function createGame(config: GameConfig, rng: Rng, firstDealer?: Seat): Ga
 function dealHand(state: GameState, dealer: Seat, rng: Rng) {
   const deck = shuffle(fullDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
+  const coinche = variantOf(state) === 'coinche';
   let i = 0;
-  for (const n of [3, 2]) {
+  for (const n of coinche ? [3, 2, 3] : [3, 2]) {
     for (let k = 1; k <= 4; k++) {
       const s = (dealer + k) % 4;
       hands[s]!.push(...deck.slice(i, i + n));
@@ -133,9 +172,11 @@ function dealHand(state: GameState, dealer: Seat, rng: Rng) {
   state.handNumber += 1;
   state.dealer = dealer;
   state.hands = hands;
-  state.turned = deck[20]!;
-  state.stock = deck.slice(21);
+  state.turned = coinche ? null : deck[20]!;
+  state.stock = coinche ? [] : deck.slice(21);
   state.bids = [];
+  state.auction = [];
+  state.contract = null;
   state.trump = null;
   state.taker = null;
   state.turn = nextSeat(dealer);
@@ -146,13 +187,13 @@ function dealHand(state: GameState, dealer: Seat, rng: Rng) {
   state.beloteSeat = null;
   state.beloteCount = 0;
   state.lastResult = null;
-  state.phase = 'bidding1';
+  state.phase = coinche ? 'auction' : 'bidding1';
 }
 
 // ---------------------------------------------------------------------------
 // Règles de jeu
 
-export function beats(a: Card, b: Card, led: Suit, trump: Suit): boolean {
+export function beats(a: Card, b: Card, led: Suit, trump: Trump): boolean {
   const ta = suitOf(a) === trump;
   const tb = suitOf(b) === trump;
   if (ta !== tb) return ta;
@@ -162,7 +203,7 @@ export function beats(a: Card, b: Card, led: Suit, trump: Suit): boolean {
   return cardStrength(a, trump) > cardStrength(b, trump);
 }
 
-export function trickWinnerIndex(trick: TrickCard[], trump: Suit): number {
+export function trickWinnerIndex(trick: TrickCard[], trump: Trump): number {
   const led = suitOf(trick[0]!.card);
   let best = 0;
   for (let i = 1; i < trick.length; i++) if (beats(trick[i]!.card, trick[best]!.card, led, trump)) best = i;
@@ -175,11 +216,20 @@ export function trickWinnerIndex(trick: TrickCard[], trump: Suit): number {
  * - sans la couleur : couper, sauf si le partenaire est maître ;
  * - si on coupe après une coupe adverse : surcouper si possible, sinon sous-couper ;
  * - sans atout : défausse libre.
+ * Coinche : en Tout Atout, on fournit et on monte dans la couleur demandée ; en Sans Atout, on fournit.
+ * Sans la couleur, défausse libre (on ne coupe pas).
  */
-export function legalCards(hand: Card[], trick: TrickCard[], trump: Suit, seat: Seat): Card[] {
+export function legalCards(hand: Card[], trick: TrickCard[], trump: Trump, seat: Seat): Card[] {
   if (trick.length === 0) return hand.slice();
   const led = suitOf(trick[0]!.card);
   const follow = hand.filter((c) => suitOf(c) === led);
+  if (!isSuit(trump)) {
+    if (!follow.length) return hand.slice();
+    if (trump === 'SA') return follow;
+    const best = Math.max(...trick.filter((t) => suitOf(t.card) === led).map((t) => cardStrength(t.card, trump)));
+    const over = follow.filter((c) => cardStrength(c, trump) > best);
+    return over.length ? over : follow;
+  }
   const trumps = hand.filter((c) => suitOf(c) === trump);
   const highestTrump = Math.max(-1, ...trick.filter((t) => suitOf(t.card) === trump).map((t) => cardStrength(t.card, trump)));
   const overTrumps = trumps.filter((c) => cardStrength(c, trump) > highestTrump);
@@ -204,9 +254,20 @@ export interface BidOptions { canTake: boolean; suits: Suit[]; round: 1 | 2 }
 
 export function bidOptions(state: GameState, seat: Seat): BidOptions | null {
   if (state.turn !== seat) return null;
-  if (state.phase === 'bidding1') return { canTake: true, suits: [suitOf(state.turned)], round: 1 };
-  if (state.phase === 'bidding2') return { canTake: true, suits: SUITS.filter((s) => s !== suitOf(state.turned)), round: 2 };
+  if (state.phase === 'bidding1') return { canTake: true, suits: [suitOf(state.turned!)], round: 1 };
+  if (state.phase === 'bidding2') return { canTake: true, suits: SUITS.filter((s) => s !== suitOf(state.turned!)), round: 2 };
   return null;
+}
+
+export function auctionOptions(state: GameState, seat: Seat): AuctionOptions | null {
+  if (state.phase !== 'auction' || state.turn !== seat) return null;
+  const c = state.contract;
+  if (c && c.coinche > 1) return { values: [], canCoinche: false, canSurcoinche: c.coinche === 2 && teamOf(seat) === teamOf(c.seat) };
+  return {
+    values: CONTRACT_VALUES.filter((v) => !c || v > c.value),
+    canCoinche: !!c && teamOf(seat) !== teamOf(c.seat),
+    canSurcoinche: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -216,6 +277,8 @@ export function isValidActionShape(a: unknown): a is Action {
   if (!a || typeof a !== 'object') return false;
   const o = a as Record<string, unknown>;
   if (o.type === 'play') return isCard(o.card);
+  if (o.type === 'pass' || o.type === 'coinche' || o.type === 'surcoinche') return true;
+  if (o.type === 'contract') return typeof o.value === 'number' && CONTRACT_VALUES.includes(o.value) && isTrump(o.trump);
   if (o.type === 'bid') {
     if (o.take === false) return true;
     if (o.take === true) return o.suit === undefined || (typeof o.suit === 'string' && (SUITS as string[]).includes(o.suit));
@@ -224,8 +287,67 @@ export function isValidActionShape(a: unknown): a is Action {
 }
 
 export function applyAction(state: GameState, seat: Seat, action: Action): void {
+  if (action.type === 'play') return playCard(state, seat, action.card);
+  if (state.phase === 'auction') return applyAuction(state, seat, action);
+  if (action.type === 'pass') return applyBid(state, seat, { type: 'bid', take: false });
   if (action.type === 'bid') return applyBid(state, seat, action);
-  return playCard(state, seat, action.card);
+  throw new IllegalAction('Action impossible en belote classique');
+}
+
+function applyAuction(state: GameState, seat: Seat, action: Exclude<Action, { type: 'play' }>) {
+  const opts = auctionOptions(state, seat);
+  if (!opts) throw new IllegalAction("Ce n'est pas votre tour d'annoncer");
+  const c = state.contract;
+  const pass = action.type === 'pass' || (action.type === 'bid' && !action.take);
+  // Après une coinche : l'équipe du contrat surcoinche ou non, puis on joue.
+  if (c && c.coinche > 1) {
+    if (pass) {
+      state.auction.push({ seat, kind: 'pass' });
+      return startPlay(state);
+    }
+    if (action.type !== 'surcoinche' || !opts.canSurcoinche) throw new IllegalAction('Seule la surcoinche est possible');
+    c.coinche = 4;
+    state.auction.push({ seat, kind: 'surcoinche' });
+    return startPlay(state);
+  }
+  if (pass) {
+    state.auction.push({ seat, kind: 'pass' });
+    let passes = 0;
+    for (let i = state.auction.length - 1; i >= 0 && state.auction[i]!.kind === 'pass'; i--) passes++;
+    if (!c && passes === 4) return finishAllPassed(state);
+    if (c && passes === 3) return startPlay(state);
+    state.turn = nextSeat(seat);
+    return;
+  }
+  if (action.type === 'coinche') {
+    if (!opts.canCoinche || !c) throw new IllegalAction('Coinche impossible');
+    c.coinche = 2;
+    c.coinchedBy = seat;
+    state.auction.push({ seat, kind: 'coinche' });
+    state.turn = nextSeat(seat); // un joueur du camp adverse : il peut surcoincher
+    return;
+  }
+  if (action.type !== 'contract') throw new IllegalAction('Enchère invalide');
+  if (!opts.values.includes(action.value) || !isTrump(action.trump)) throw new IllegalAction('Enchère trop basse');
+  state.auction.push({ seat, kind: 'bid', value: action.value, trump: action.trump });
+  state.contract = { seat, value: action.value, trump: action.trump, coinche: 1, coinchedBy: null };
+  state.turn = nextSeat(seat);
+}
+
+function startPlay(state: GameState) {
+  const c = state.contract!;
+  state.trump = c.trump;
+  state.taker = c.seat;
+  state.beloteSeat = null;
+  if (isSuit(c.trump)) {
+    for (let s = 0; s < 4; s++) {
+      const h = state.hands[s]!;
+      if (h.includes(`K${c.trump}`) && h.includes(`Q${c.trump}`)) state.beloteSeat = s;
+    }
+  }
+  state.phase = 'playing';
+  state.leader = nextSeat(state.dealer);
+  state.turn = state.leader;
 }
 
 function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 'bid' }>) {
@@ -247,14 +369,14 @@ function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 
     }
     return;
   }
-  const suit = round === 1 ? suitOf(state.turned) : action.suit;
+  const suit = round === 1 ? suitOf(state.turned!) : action.suit;
   if (!suit || !opts.suits.includes(suit)) throw new IllegalAction('Couleur invalide');
   state.bids.push({ seat, round, take: true, suit });
   state.trump = suit;
   state.taker = seat;
   // Fin de la distribution : le preneur reçoit la retourne + 2 cartes, les autres 3.
   const hands = state.hands;
-  hands[seat]!.push(state.turned);
+  hands[seat]!.push(state.turned!);
   let idx = 0;
   for (let k = 1; k <= 4; k++) {
     const s = (state.dealer + k) % 4;
@@ -333,6 +455,7 @@ function finishAllPassed(state: GameState) {
     taker: null,
     trump: null,
     turned: state.turned,
+    contract: null,
     cardPoints: [0, 0],
     beloteTeam: null,
     beloteSeat: null,
@@ -352,6 +475,7 @@ function finishAllPassed(state: GameState) {
 
 /** Calcule le score d'une donne terminée. Exporté pour les tests. */
 export function scoreHand(state: GameState) {
+  if (variantOf(state) === 'coinche') return scoreCoinche(state);
   const taker = state.taker!;
   const T = teamOf(taker);
   const D = (1 - T) as Team;
@@ -409,6 +533,7 @@ export function scoreHand(state: GameState) {
     taker,
     trump: state.trump,
     turned: state.turned,
+    contract: null,
     cardPoints: pts,
     beloteTeam,
     beloteSeat: state.beloteSeat,
@@ -426,11 +551,87 @@ export function scoreHand(state: GameState) {
   state.phase = 'handEnd';
 }
 
+/**
+ * Score coinche :
+ * - contrat réussi si l'attaque (belote comprise) atteint le contrat ET fait plus que la défense
+ *   (capot annoncé : tous les plis) ;
+ * - réussi : attaque = contrat + ses points, défense = ses points ; coinché/surcoinché :
+ *   attaque = contrat × 2 (×4) + 160, défense = 0 ;
+ * - chuté : défense = contrat × multiplicateur + 160 ;
+ * - capot = 250 points de cartes ; la belote (20) reste toujours à l'équipe qui l'a.
+ */
+function scoreCoinche(state: GameState) {
+  const c = state.contract!;
+  const T = teamOf(c.seat);
+  const D = (1 - T) as Team;
+  const tricks: [number, number] = [0, 0];
+  const pts: [number, number] = [0, 0];
+  const tricksBySeat = [0, 0, 0, 0];
+  for (const t of state.tricks) {
+    const team = teamOf(t.winner);
+    tricks[team] += 1;
+    pts[team] += t.points;
+    tricksBySeat[t.winner]! += 1;
+  }
+  let capot: Team | null = null;
+  if (tricks[0] === 8) capot = 0;
+  if (tricks[1] === 8) capot = 1;
+  if (capot !== null) {
+    pts[capot] = CAPOT_VALUE;
+    pts[(1 - capot) as Team] = 0;
+  }
+  const beloteTeam = state.beloteSeat !== null && state.beloteCount === 2 ? teamOf(state.beloteSeat) : null;
+  const bel: [number, number] = [0, 0];
+  if (beloteTeam !== null) bel[beloteTeam] = 20;
+  const attack = pts[T] + bel[T];
+  const defense = pts[D] + bel[D];
+  const made = c.value === CAPOT_VALUE ? capot === T : attack >= c.value && attack > defense;
+  const m = c.coinche;
+  const scored: [number, number] = [0, 0];
+  if (made) {
+    if (m === 1) {
+      scored[T] = c.value + pts[T] + bel[T];
+      scored[D] = pts[D] + bel[D];
+    } else {
+      scored[T] = c.value * m + (capot === T ? CAPOT_VALUE : 160) + bel[T];
+      scored[D] = bel[D];
+    }
+  } else {
+    scored[D] = c.value * m + (capot === D ? CAPOT_VALUE : 160) + bel[D];
+    scored[T] = bel[T];
+  }
+  state.scores = [state.scores[0] + scored[0], state.scores[1] + scored[1]];
+  const result: HandResult = {
+    handNumber: state.handNumber,
+    dealer: state.dealer,
+    allPassed: false,
+    taker: c.seat,
+    trump: c.trump,
+    turned: null,
+    contract: { ...c },
+    cardPoints: pts,
+    beloteTeam,
+    beloteSeat: state.beloteSeat,
+    tricks,
+    tricksBySeat,
+    capot,
+    outcome: made ? 'made' : 'dedans',
+    scored,
+    litigeAdded: 0,
+    litigeAwarded: 0,
+    scoresAfter: [...state.scores] as [number, number],
+  };
+  state.lastResult = result;
+  state.history.push(result);
+  state.phase = 'handEnd';
+}
+
 // ---------------------------------------------------------------------------
 // Vue joueur (ce qu'un joueur a le droit de voir : jamais les cartes des autres)
 
 export interface PlayerView {
   seat: Seat | null;
+  variant: Variant;
   phase: Phase;
   handNumber: number;
   dealer: Seat;
@@ -438,7 +639,9 @@ export interface PlayerView {
   handCounts: number[];
   turned: Card | null;
   bids: BidRecord[];
-  trump: Suit | null;
+  auction: AuctionBid[];
+  contract: Contract | null;
+  trump: Trump | null;
   taker: Seat | null;
   turn: Seat | null;
   leader: Seat;
@@ -455,16 +658,19 @@ export interface PlayerView {
   winner: Team | null;
   legal: Card[];
   bidOptions: BidOptions | null;
+  auctionOptions: AuctionOptions | null;
 }
 
 export function viewFor(state: GameState, seat: Seat | null): PlayerView {
   const bidding = state.phase === 'bidding1' || state.phase === 'bidding2';
+  const variant = variantOf(state);
   const showTurned = bidding || (state.phase === 'handEnd' && !!state.lastResult?.allPassed);
   const tricksWon: [number, number] = [0, 0];
   for (const t of state.tricks) tricksWon[teamOf(t.winner)] += 1;
   const waiting = state.phase === 'trickEnd' || state.phase === 'handEnd' || state.phase === 'gameOver';
   return {
     seat,
+    variant,
     phase: state.phase,
     handNumber: state.handNumber,
     dealer: state.dealer,
@@ -472,6 +678,8 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     handCounts: state.hands.map((h) => h.length),
     turned: showTurned ? state.turned : null,
     bids: state.bids.slice(),
+    auction: state.auction.slice(),
+    contract: state.contract ? { ...state.contract } : null,
     trump: state.trump,
     taker: state.taker,
     turn: waiting ? null : state.turn,
@@ -489,11 +697,12 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     winner: state.winner,
     legal: seat === null ? [] : legalPlays(state, seat),
     bidOptions: seat === null ? null : bidOptions(state, seat),
+    auctionOptions: seat === null ? null : auctionOptions(state, seat),
   };
 }
 
 /** Joueur qui doit agir (ou null si le moteur attend un `advance`). */
 export function actorToPlay(state: GameState): Seat | null {
-  if (state.phase === 'bidding1' || state.phase === 'bidding2' || state.phase === 'playing') return state.turn;
+  if (state.phase === 'bidding1' || state.phase === 'bidding2' || state.phase === 'auction' || state.phase === 'playing') return state.turn;
   return null;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { BotLevel, Card, LeaderboardEntry, MODES, MODE_IDS, ModeId, tierFor } from '@belote/engine';
+import { BotLevel, Card, LeaderboardEntry, MODES, ModeId, VARIANT_NAME, modeLabel, modesOf, tierFor } from '@belote/engine';
 import { api } from '../api';
 import { net } from '../net';
 import { DEMO, go, store, useApp } from '../state';
@@ -8,6 +8,8 @@ import { CardFace } from '../game/Card';
 import { BOT_LEVELS, loadPractice } from '../game/practice';
 import { RatingValue, TierBadge } from '../ui/Tier';
 import { hasLocalSave, resumeLocal, startPractice } from '../launch';
+import { VariantSwitch } from '../ui/VariantSwitch';
+import { sameSpeedIn } from '../state';
 
 const HERO_CARDS: Card[] = ['9H', 'AH', 'JH', 'KH', 'QH'];
 
@@ -16,7 +18,9 @@ export function Home() {
   const online = useApp((s) => s.online);
   const connected = useApp((s) => s.connected);
   const lastMode = useApp((s) => s.lastMode);
-  const [mode, setMode] = useState<ModeId>(lastMode);
+  const variant = useApp((s) => s.variant);
+  const [picked, setMode] = useState<ModeId>(lastMode);
+  const mode = sameSpeedIn(picked, variant);
   const [top, setTop] = useState<LeaderboardEntry[] | null>(null);
   const [code, setCode] = useState('');
   const practice = loadPractice();
@@ -38,11 +42,12 @@ export function Home() {
         <div className="hero-copy">
           <h1>Belote Arena</h1>
           <p className="lead">
-            Belote classique en 2 contre 2, parties classées et cote Glicko-2 par cadence : Blitz, Rapide, Classique. Chaque partie compte, du Bois à Légende.
+            Belote classique ou coinchée en 2 contre 2, parties classées et cote Glicko-2 par variante et par cadence. Chaque partie compte, du Bois à Légende.
           </p>
           {DEMO ? (
             <div className="hero-actions">
-              <button className="btn gold big" onClick={() => startPractice('normal')}>
+              <VariantSwitch big />
+              <button className="btn gold big" onClick={() => startPractice('normal', variant)}>
                 Jouer contre l'IA
               </button>
               {hasLocalSave() && (
@@ -53,8 +58,9 @@ export function Home() {
             </div>
           ) : (
             <div className="hero-actions">
+              <VariantSwitch big />
               <div className="mode-tabs" role="tablist" aria-label="Cadence">
-                {MODE_IDS.map((m) => (
+                {modesOf(variant).map((m) => (
                   <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
                     <b>{MODES[m].name}</b>
                     <small>{MODES[m].description}</small>
@@ -71,7 +77,7 @@ export function Home() {
               </div>
               {session && !session.user.isGuest && myRating(mode) && (
                 <p className="my-line">
-                  Ta cote {MODES[mode].name} : <RatingValue rating={myRating(mode)!.rating} rd={myRating(mode)!.rd} /> <TierBadge rating={myRating(mode)!.rating} size="sm" />
+                  Ta cote {modeLabel(mode)} : <RatingValue rating={myRating(mode)!.rating} rd={myRating(mode)!.rd} /> <TierBadge rating={myRating(mode)!.rating} size="sm" />
                 </p>
               )}
               {session?.user.isGuest && <p className="my-line">Compte invité : crée un compte pour jouer en classé et garder ta cote.</p>}
@@ -100,11 +106,11 @@ export function Home() {
 
       <section className="band grid-2">
         <div className="panel">
-          <h2>Entraînement contre l'IA</h2>
+          <h2>Entraînement contre l'IA · {VARIANT_NAME[variant]}</h2>
           <p className="muted">Hors-ligne, sans chrono. Ta cote d'entraînement : <b>{Math.round(practice.rating.rating)}</b> ({practice.games} parties).</p>
           <div className="levels">
             {BOT_LEVELS.map((l) => (
-              <button key={l.id} className="level" onClick={() => startPractice(l.id as BotLevel)}>
+              <button key={l.id} className="level" onClick={() => startPractice(l.id as BotLevel, variant)}>
                 <b>{l.name}</b>
                 <span>{l.blurb}</span>
                 <small>
@@ -166,7 +172,7 @@ export function Home() {
         <section className="band grid-2">
           <div className="panel">
             <div className="panel-head">
-              <h2>Top {MODES[mode].name}</h2>
+              <h2>Top {modeLabel(mode)}</h2>
               <button className="link" onClick={() => go('leaderboard')}>
                 Tout le classement
               </button>

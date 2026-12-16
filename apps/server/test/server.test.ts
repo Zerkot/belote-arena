@@ -32,7 +32,7 @@ function autoClient(token: string) {
   socket.on('game:update', (u: GameUpdate) => {
     const v = u.view;
     if (v.turn !== v.seat || v.seat === null) return;
-    const key = `${v.handNumber}-${v.phase}-${v.trick.length}-${v.tricks.length}-${v.bids.length}`;
+    const key = `${v.handNumber}-${v.phase}-${v.trick.length}-${v.tricks.length}-${v.bids.length}-${v.auction.length}`;
     if (key === lastKey) return;
     lastKey = key;
     socket.emit('game:action', { roomId: u.meta.roomId, action: botAction(v, 'normal') });
@@ -88,6 +88,28 @@ describe('serveur', () => {
     expect(prof.history).toHaveLength(1);
     expect(prof.recent[0]!.ranked).toBe(true);
     expect(prof.stats.hands).toBeGreaterThan(0);
+    for (const c of clients) c.socket.close();
+  }, 60_000);
+
+  it('coinche classée : contrats, cote séparée de la belote', async () => {
+    const tokens: string[] = [];
+    for (const name of ['Fanny', 'Gilles', 'Hugo', 'Ines']) tokens.push((await post('/api/auth/register', { username: name, password: 'motdepasse' })).body.token);
+    const clients = tokens.map(autoClient);
+    await Promise.all(clients.map((c) => new Promise<void>((r) => c.socket.on('connect', () => r()))));
+    let sawContract = false;
+    clients[0]!.socket.on('game:update', (u: GameUpdate) => {
+      if (u.view.contract && u.view.phase === 'playing') sawContract = true;
+    });
+    for (const c of clients) c.socket.emit('queue:join', { mode: 'coinche-blitz', ranked: true });
+    const results = await Promise.all(clients.map((c) => c.over));
+    const info = results[0]!;
+    expect(info.ranked).toBe(true);
+    expect(Math.max(...info.scores)).toBeGreaterThanOrEqual(1000);
+    expect(sawContract).toBe(true);
+    const lb = (await (await fetch(`${base}/api/leaderboard?mode=coinche-blitz`)).json()) as any;
+    expect(lb.entries).toHaveLength(4);
+    const prof = (await (await fetch(`${base}/api/profile/Fanny`)).json()) as ProfileResponse;
+    expect(prof.ratings.map((r) => r.mode)).toEqual(['coinche-blitz']);
     for (const c of clients) c.socket.close();
   }, 60_000);
 

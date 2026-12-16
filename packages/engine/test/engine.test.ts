@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Card, GameState, advance, applyAction, botAction, cardPoints, createGame, fullDeck, legalCards,
-  scoreHand, seededRng, teamOf, viewFor, actorToPlay, IllegalAction,
+  scoreHand, seededRng, teamOf, viewFor, actorToPlay, IllegalAction, Trump, auctionOptions,
 } from '../src/index.js';
 
 describe('cartes', () => {
@@ -56,8 +56,8 @@ describe('enchères et distribution', () => {
     applyAction(g, 1, { type: 'bid', take: false });
     applyAction(g, 2, { type: 'bid', take: true });
     expect(g.hands.every((h) => h.length === 8)).toBe(true);
-    expect(g.hands[2]).toContain(turned);
-    expect(g.trump).toBe(turned[1]);
+    expect(g.hands[2]).toContain(turned!);
+    expect(g.trump).toBe(turned![1]);
     const all = g.hands.flat();
     expect(new Set(all).size).toBe(32);
     expect(g.turn).toBe(1);
@@ -66,7 +66,7 @@ describe('enchères et distribution', () => {
     const g = createGame({ targetScore: 1001 }, seededRng(7), 0);
     for (const s of [1, 2, 3, 0]) applyAction(g, s, { type: 'bid', take: false });
     expect(g.phase).toBe('bidding2');
-    expect(() => applyAction(g, 1, { type: 'bid', take: true, suit: g.turned[1] as 'S' })).toThrow(IllegalAction);
+    expect(() => applyAction(g, 1, { type: 'bid', take: true, suit: g.turned![1] as 'S' })).toThrow(IllegalAction);
   });
   it('si tout le monde passe deux fois, on redistribue', () => {
     const g = createGame({ targetScore: 1001 }, seededRng(7), 0);
@@ -188,5 +188,184 @@ describe('parties complètes entre bots', () => {
     const rate = takesMade / takes;
     // Les bots doivent réussir la majorité de leurs contrats
     expect(rate).toBeGreaterThan(0.55);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Coinche
+
+function coincheGame(seed = 3, dealer = 3) {
+  return createGame({ targetScore: 2000, variant: 'coinche' }, seededRng(seed), dealer);
+}
+
+function playToHandEnd(g: GameState, seed = 0) {
+  const rng = seededRng(seed);
+  let guard = 0;
+  while (g.phase !== 'handEnd' && guard++ < 400) {
+    const actor = actorToPlay(g);
+    if (actor === null) advance(g, rng);
+    else applyAction(g, actor, botAction(viewFor(g, actor), 'normal', rng));
+  }
+}
+
+describe('coinche : cartes', () => {
+  it('Tout Atout et Sans Atout totalisent aussi 152 (+10 de der)', () => {
+    for (const t of ['TA', 'SA'] as Trump[]) expect(fullDeck().reduce((s, c) => s + cardPoints(c, t), 0)).toBe(152);
+    expect(cardPoints('JH', 'TA')).toBe(14);
+    expect(cardPoints('9H', 'TA')).toBe(9);
+    expect(cardPoints('AH', 'TA')).toBe(6);
+    expect(cardPoints('AH', 'SA')).toBe(19);
+    expect(cardPoints('TS', 'SA')).toBe(10);
+  });
+  it('Tout Atout : il faut monter dans la couleur demandée, sans couper', () => {
+    expect(legalCards(['7H', 'JH', 'AS'], [{ seat: 0, card: '9H' }], 'TA', 1)).toEqual(['JH']);
+    expect(legalCards(['7H', '8H'], [{ seat: 0, card: '9H' }], 'TA', 1).sort()).toEqual(['7H', '8H']);
+    expect(legalCards(['7S', 'AD'], [{ seat: 0, card: '9H' }], 'TA', 1).sort()).toEqual(['7S', 'AD']);
+  });
+  it('Sans Atout : on fournit, sinon défausse libre ; le 10 bat le Roi', () => {
+    expect(legalCards(['7H', 'AH', 'JS'], [{ seat: 0, card: 'KH' }], 'SA', 1).sort()).toEqual(['7H', 'AH']);
+    expect(legalCards(['7S', 'JC'], [{ seat: 0, card: 'KH' }], 'SA', 1).sort()).toEqual(['7S', 'JC']);
+  });
+});
+
+describe('coinche : enchères', () => {
+  it('distribue 8 cartes à chacun, sans retourne', () => {
+    const g = coincheGame();
+    expect(g.phase).toBe('auction');
+    expect(g.hands.every((h) => h.length === 8)).toBe(true);
+    expect(new Set(g.hands.flat()).size).toBe(32);
+    expect(viewFor(g, 0).turned).toBeNull();
+  });
+  it('il faut monter, et 3 passes après une annonce lancent le jeu', () => {
+    const g = coincheGame();
+    applyAction(g, 0, { type: 'contract', value: 90, trump: 'H' });
+    expect(() => applyAction(g, 1, { type: 'contract', value: 90, trump: 'S' })).toThrow(IllegalAction);
+    applyAction(g, 1, { type: 'contract', value: 100, trump: 'SA' });
+    expect(auctionOptions(g, 2)!.values[0]).toBe(110);
+    for (const s of [2, 3, 0]) applyAction(g, s, { type: 'pass' });
+    expect(g.phase).toBe('playing');
+    expect(g.trump).toBe('SA');
+    expect(g.taker).toBe(1);
+    expect(g.turn).toBe(0); // entame : le joueur après le donneur
+  });
+  it('4 passes sans annonce : on redistribue', () => {
+    const g = coincheGame();
+    for (const s of [0, 1, 2, 3]) applyAction(g, s, { type: 'pass' });
+    expect(g.phase).toBe('handEnd');
+    expect(g.lastResult!.allPassed).toBe(true);
+  });
+  it('seule la défense peut coincher ; le camp du contrat peut surcoincher', () => {
+    const g = coincheGame();
+    applyAction(g, 0, { type: 'contract', value: 80, trump: 'C' });
+    expect(auctionOptions(g, 1)!.canCoinche).toBe(true);
+    applyAction(g, 1, { type: 'pass' });
+    expect(() => applyAction(g, 2, { type: 'coinche' })).toThrow(IllegalAction);
+    applyAction(g, 2, { type: 'pass' });
+    applyAction(g, 3, { type: 'coinche' });
+    expect(g.contract!.coinche).toBe(2);
+    expect(g.turn).toBe(0);
+    const opts = auctionOptions(g, 0)!;
+    expect(opts.canSurcoinche).toBe(true);
+    expect(opts.values).toEqual([]);
+    applyAction(g, 0, { type: 'surcoinche' });
+    expect(g.contract!.coinche).toBe(4);
+    expect(g.phase).toBe('playing');
+  });
+});
+
+describe('coinche : score', () => {
+  function forced(value: number, trump: Trump, coinche: 0 | 1 | 2 = 0) {
+    const g = coincheGame(5);
+    applyAction(g, 0, { type: 'contract', value, trump });
+    if (coinche) {
+      applyAction(g, 1, { type: 'coinche' });
+      applyAction(g, 2, coinche === 2 ? { type: 'surcoinche' } : { type: 'pass' });
+    } else for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
+    g.beloteSeat = null;
+    return g;
+  }
+  function fake(g: GameState, attackPts: number, attackTricks = 4) {
+    g.tricks = [];
+    for (let i = 0; i < 8; i++) {
+      const att = i < attackTricks;
+      g.tricks.push({ leader: 0, cards: [], winner: att ? 0 : 1, points: 0 });
+    }
+    // répartit les points : l'attaque fait attackPts, la défense le reste (162)
+    g.tricks[0]!.points = attackTricks ? attackPts : 0;
+    g.tricks[7]!.points = 162 - attackPts;
+    scoreHand(g);
+    return g.lastResult!;
+  }
+  it('contrat réussi : contrat + points faits', () => {
+    const r = fake(forced(100, 'H'), 110);
+    expect(r.outcome).toBe('made');
+    expect(r.scored).toEqual([210, 52]);
+  });
+  it('contrat chuté : 160 + contrat pour la défense', () => {
+    const r = fake(forced(120, 'S'), 110);
+    expect(r.outcome).toBe('dedans');
+    expect(r.scored).toEqual([0, 280]);
+  });
+  it('il faut aussi faire plus que la défense (82 à 80 : 81/81 chute)', () => {
+    const r = fake(forced(80, 'TA'), 82);
+    expect(r.outcome).toBe('made');
+    const r2 = fake(forced(80, 'TA'), 81);
+    expect(r2.outcome).toBe('dedans');
+  });
+  it('coinché : ×2 et 160, surcoinché : ×4', () => {
+    expect(fake(forced(90, 'D', 1), 120).scored).toEqual([340, 0]);
+    expect(fake(forced(90, 'D', 1), 60).scored).toEqual([0, 340]);
+    expect(fake(forced(90, 'D', 2), 120).scored).toEqual([520, 0]);
+  });
+  it('capot annoncé : il faut tous les plis (250 + 250)', () => {
+    const g = forced(250, 'H');
+    g.tricks = [];
+    for (let i = 0; i < 8; i++) g.tricks.push({ leader: 0, cards: [], winner: i % 2 === 0 ? 0 : 2, points: 20 });
+    scoreHand(g);
+    expect(g.lastResult!.capot).toBe(0);
+    expect(g.lastResult!.scored).toEqual([500, 0]);
+    const g2 = forced(250, 'H');
+    const r = fake(g2, 150, 7);
+    expect(r.outcome).toBe('dedans');
+    expect(r.scored[1]).toBe(410);
+  });
+  it('une donne entre bots totalise 162 (ou 250 en capot) et les règles sont respectées', () => {
+    for (let seed = 1; seed < 120; seed++) {
+      const g = coincheGame(seed, seed % 4);
+      playToHandEnd(g, seed);
+      const r = g.lastResult!;
+      if (r.allPassed) continue;
+      expect(r.cardPoints[0] + r.cardPoints[1]).toBe(r.capot !== null ? 250 : 162);
+      expect(r.tricks[0] + r.tricks[1]).toBe(8);
+    }
+  });
+});
+
+describe('coinche : parties complètes entre bots', () => {
+  it('200 parties se terminent, avec des contrats majoritairement réussis', () => {
+    let made = 0;
+    let played = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const rng = seededRng(seed * 13 + 5);
+      const g = createGame({ targetScore: 1000, variant: 'coinche' }, rng);
+      let guard = 0;
+      while (g.phase !== 'gameOver' && guard++ < 40000) {
+        const actor = actorToPlay(g);
+        if (actor === null) {
+          if (g.phase === 'handEnd' && !g.lastResult!.allPassed) {
+            played++;
+            if (g.lastResult!.outcome === 'made') made++;
+          }
+          advance(g, rng);
+          continue;
+        }
+        const v = viewFor(g, actor);
+        const a = botAction(v, seed % 3 === 0 ? 'easy' : seed % 3 === 1 ? 'normal' : 'hard', rng);
+        if (a.type === 'play') expect(v.legal).toContain(a.card);
+        applyAction(g, actor, a);
+      }
+      expect(g.phase).toBe('gameOver');
+    }
+    expect(made / played).toBeGreaterThan(0.6);
   });
 });

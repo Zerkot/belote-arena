@@ -302,11 +302,19 @@ input {
   font-style: normal;
   font-size: calc(var(--cw, 80px) * 0.26);
 }
+.card.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .card.back {
   background:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18) 0 18%, transparent 19%),
-    repeating-linear-gradient(45deg, #a31f33 0 5px, #bd2d40 5px 10px);
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.2) 0 14%, transparent 15%),
+    radial-gradient(circle at 50% 50%, transparent 0 22%, rgba(255, 255, 255, 0.14) 23% 25%, transparent 26%),
+    repeating-linear-gradient(45deg, var(--back-a, #a31f33) 0 5px, var(--back-b, #bd2d40) 5px 10px);
   border: 3px solid var(--card);
+  outline: 1px solid rgba(0, 0, 0, 0.18);
+  outline-offset: -5px;
 }
 .card.back.small {
   border-width: 2px;
@@ -1755,5 +1763,234 @@ table.lb {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------ réglages */
+.deck-list {
+  display: grid;
+  gap: 10px;
+}
+.deck-opt {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.deck-opt:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.deck-opt.on {
+  border-color: var(--gold);
+  background: rgba(242, 193, 78, 0.1);
+}
+.deck-fan {
+  --cw: 54px;
+  display: flex;
+  flex: none;
+}
+.deck-card {
+  width: 54px;
+  height: 77px;
+  margin-right: -14px;
+}
+.deck-card:nth-child(1) {
+  transform: rotate(-8deg) translateY(3px);
+}
+.deck-card:nth-child(2) {
+  transform: rotate(-3deg);
+}
+.deck-card:nth-child(3) {
+  transform: rotate(3deg);
+}
+.deck-card:nth-child(4) {
+  transform: rotate(8deg) translateY(3px);
+}
+.deck-txt {
+  display: grid;
+  gap: 2px;
+  margin-left: 12px;
+}
+.deck-txt small {
+  opacity: 0.7;
+}
+.set-h {
+  margin: 18px 0 8px;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+.back-list {
+  display: flex;
+  gap: 12px;
+}
+.back-opt {
+  --cw: 50px;
+  width: 50px;
+  height: 71px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+.back-opt.on {
+  outline-color: var(--gold);
+}
+@media (max-width: 560px) {
+  .deck-fan {
+    --cw: 42px;
+  }
+  .deck-card {
+    width: 42px;
+    height: 60px;
+    margin-right: -12px;
+  }
+}
+
+/* ------------------------------------------------------------------ coinche */
+.suit.txt {
+  font: 800 0.78em var(--ui);
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+.coinche-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #d1495b;
+  color: #fff;
+  font: 800 0.78em var(--ui);
+  font-style: normal;
+}
+.taker-chip.txt {
+  font-size: 11px;
+  font-weight: 800;
+}
+.bubble.coinche {
+  background: #d1495b;
+  color: #fff;
+}
+.bidpanel.auction {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(440px, calc(100% - 20px));
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.stepper .btn {
+  min-width: 48px;
+  min-height: 42px;
+  font-size: 24px;
+  padding: 0;
+}
+.stepper-val {
+  min-width: 84px;
+  text-align: center;
+  font: 800 28px/1 var(--display);
+  color: var(--gold);
+}
+.suit-choices.six {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.suit-choices.six .suitbtn {
+  min-width: 0;
+  padding: 0;
+}
+.suitbtn.txt {
+  font: 800 17px var(--ui);
+  color: #1d4f91;
+}
+.auction-actions {
+  gap: 8px;
+}
+.auction-actions .btn {
+  flex: 1;
+}
+.auction-note {
+  text-align: center;
+  margin: 2px 0;
+}
+
+.variant-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+}
+.variant-switch button {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-weight: 700;
+}
+.variant-switch button.on {
+  background: var(--gold);
+  color: #1b1405;
+}
+.variant-switch.big button {
+  min-height: 40px;
+  padding: 0 22px;
+  font-size: 1.02rem;
+}
+.trump-chip .suit.txt,
+.summary .suit.txt {
+  color: #1d4f91;
+}
+.summary .suit.txt {
+  color: var(--gold);
+}
+.bidpanel.auction {
+  background: #06231a;
+  border: 1px solid var(--line);
+  z-index: 12;
+}
+.trump-chip.muted .suit.black {
+  color: var(--ink);
+}
+.trump-chip.muted .suit.txt {
+  color: var(--gold);
+}
+@media (max-width: 560px) {
+  .bidpanel.auction {
+    bottom: 4px;
+    padding: 8px;
+    gap: 6px;
+  }
+  .stepper .btn {
+    min-height: 38px;
+  }
+  .stepper-val {
+    font-size: 24px;
+  }
+  .suit-choices.six .suitbtn {
+    min-height: 46px;
+    font-size: 24px;
+  }
+  .suitbtn.txt {
+    font-size: 15px;
+  }
+  .auction-actions .btn.big {
+    min-height: 44px;
   }
 }

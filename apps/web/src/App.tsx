@@ -11,12 +11,15 @@ import { Leaderboard } from './screens/Leaderboard';
 import { Profile } from './screens/Profile';
 import { AuthDialog } from './screens/AuthDialog';
 import { PrivateLobbyDialog, QueueOverlay } from './screens/Overlays';
+import { GearIcon, SettingsDialog } from './screens/Settings';
 
 export function App() {
   const screen = useApp((s) => s.screen);
   const game = useApp((s) => s.game);
   const session = useApp((s) => s.session);
   const authOpen = useApp((s) => s.authOpen);
+  const settingsOpen = useApp((s) => s.settingsOpen);
+  const settings = settingsOpen && <SettingsDialog onClose={() => store.set({ settingsOpen: false })} />;
   const toast = useApp((s) => s.toast);
   const token = session?.token;
 
@@ -32,6 +35,7 @@ export function App() {
     return (
       <>
         <Table source={game} onExit={exitGame} onReplay={replay} />
+        {settings}
         <Toast toast={toast} />
       </>
     );
@@ -61,6 +65,9 @@ export function App() {
             Profil
           </button>
         </div>
+        <button className="icon nav-gear" onClick={() => store.set({ settingsOpen: true })} aria-label="Style des cartes" title="Style des cartes">
+          <GearIcon />
+        </button>
         {!DEMO && (
           <div className="nav-user">
             {session ? (
@@ -95,6 +102,7 @@ export function App() {
       <QueueOverlay />
       <PrivateLobbyDialog />
       {authOpen && <AuthDialog />}
+      {settings}
       <Toast toast={toast} />
     </div>
   );

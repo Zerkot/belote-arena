@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { LeaderboardEntry, MODES, MODE_IDS, ModeId } from '@belote/engine';
+import { LeaderboardEntry, MODES, ModeId, modeLabel, modesOf } from '@belote/engine';
+import { VariantSwitch } from '../ui/VariantSwitch';
 import { api } from '../api';
-import { go, useApp } from '../state';
+import { go, sameSpeedIn, useApp } from '../state';
 import { RatingValue, TierBadge } from '../ui/Tier';
 
 export function Leaderboard() {
   const lastMode = useApp((s) => s.lastMode);
   const me = useApp((s) => s.session?.user.username);
-  const [mode, setMode] = useState<ModeId>(lastMode);
+  const variant = useApp((s) => s.variant);
+  const [picked, setMode] = useState<ModeId>(lastMode);
+  const mode = sameSpeedIn(picked, variant);
   const [rows, setRows] = useState<LeaderboardEntry[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -22,8 +25,9 @@ export function Leaderboard() {
     <main className="page band">
       <div className="page-head">
         <h1>Classement</h1>
+        <VariantSwitch />
         <div className="seg" role="tablist" aria-label="Cadence">
-          {MODE_IDS.map((m) => (
+          {modesOf(variant).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
               {MODES[m].name}
             </button>
@@ -32,7 +36,7 @@ export function Leaderboard() {
       </div>
       {err && <p className="error">{err}</p>}
       {!rows && !err && <p className="muted">Chargement…</p>}
-      {rows && rows.length === 0 && <p className="muted">Aucun joueur classé en {MODES[mode].name} pour l'instant.</p>}
+      {rows && rows.length === 0 && <p className="muted">Aucun joueur classé en {modeLabel(mode)} pour l'instant.</p>}
       {rows && rows.length > 0 && (
         <div className="scroll">
           <table className="lb">

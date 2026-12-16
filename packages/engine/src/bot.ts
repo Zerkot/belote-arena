@@ -1,8 +1,8 @@
 // IA de belote : heuristiques avec comptage des cartes et détection des coupes.
 // L'IA n'utilise QUE la vue joueur (aucune triche possible).
 
-import { Card, Rank, Suit, SUITS, cardPoints, cardStrength, fullDeck, rankOf, suitOf } from './cards.js';
-import { Action, PlayerView, Seat, TrickCard, beats, partnerOf, teamOf, trickWinnerIndex } from './game.js';
+import { Card, Rank, Suit, SUITS, Trump, cardPoints, cardStrength, fullDeck, isSuit, rankOf, suitOf } from './cards.js';
+import { Action, CAPOT_VALUE, PlayerView, Seat, TrickCard, beats, partnerOf, teamOf, trickWinnerIndex } from './game.js';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
 
@@ -33,6 +33,7 @@ export const THRESHOLD: Record<BotLevel, number> = { easy: 44, normal: 42, hard:
 
 export function botAction(view: PlayerView, level: BotLevel = 'normal', rand: () => number = Math.random): Action {
   const seat = view.seat!;
+  if (view.auctionOptions) return botAuction(view, seat, level, rand);
   if (view.bidOptions) return botBid(view, seat, level, rand);
   const legal = view.legal;
   if (!legal.length) throw new Error('Bot appelé hors de son tour');
@@ -68,19 +69,146 @@ function botBid(view: PlayerView, seat: Seat, level: BotLevel, rand: () => numbe
 }
 
 // ---------------------------------------------------------------------------
+// Coinche : enchères
+
+/**
+ * Estimation (en points de cartes) de ce que l'équipe peut faire en attaque avec cet atout,
+ * à partir des 8 cartes du joueur (le partenaire est compté « en moyenne »).
+ */
+export function coincheEstimate(hand: Card[], trump: Trump): number {
+  const has = (r: Rank, s: Suit) => hand.includes(`${r}${s}`);
+  const bySuit = (s: Suit) => hand.filter((c) => suitOf(c) === s);
+  let v = 0;
+  if (isSuit(trump)) {
+    const tr = bySuit(trump);
+    const n = tr.length;
+    for (const c of tr) {
+      const r = rankOf(c);
+      v += r === 'J' ? 26 : r === '9' ? (has('J', trump) || n >= 3 ? 18 : 8) : r === 'A' ? 11 : r === 'T' ? 9 : 5;
+    }
+    if (n >= 4) v += (n - 3) * 10;
+    if (has('K', trump) && has('Q', trump)) v += 20;
+    for (const s of SUITS) {
+      if (s === trump) continue;
+      const cs = bySuit(s);
+      if (has('A', s)) v += 16;
+      if (has('T', s)) v += has('A', s) ? 11 : cs.length >= 3 ? 4 : 0;
+      if (!cs.length && n >= 3) v += 8;
+      else if (cs.length === 1 && n >= 3 && !has('A', s)) v += 3;
+    }
+    return v;
+  }
+  for (const s of SUITS) {
+    const cs = bySuit(s);
+    if (trump === 'TA') {
+      if (has('J', s)) v += 24 + (has('9', s) ? 16 : 0) + Math.max(0, cs.length - 3) * 6;
+      else if (has('9', s)) v += cs.length >= 3 ? 8 : 2;
+      if (has('A', s) && has('J', s) && has('9', s)) v += 6;
+    } else {
+      if (has('A', s)) v += 30 + (has('T', s) ? 16 : 0) + Math.max(0, cs.length - 3) * 7;
+      else if (has('T', s)) v += cs.length >= 3 ? 6 : 1;
+      if (has('A', s) && has('T', s) && has('K', s)) v += 6;
+    }
+  }
+  return v;
+}
+
+/** Points espérés de l'attaque pour une estimation donnée (calibré par simulation). */
+export const COINCHE_CALIB: Record<'suit' | 'TA' | 'SA', [number, number]> = { suit: [54, 0.8], TA: [65, 0.46], SA: [65, 0.45] };
+export const BID_MARGIN: Record<BotLevel, number> = { easy: 8, normal: 14, hard: 12 };
+
+function expectedAttack(hand: Card[], trump: Trump): number {
+  const [base, slope] = COINCHE_CALIB[isSuit(trump) ? 'suit' : trump];
+  return base + slope * coincheEstimate(hand, trump);
+}
+
+const TRUMP_CHOICES: readonly Trump[] = ['S', 'H', 'D', 'C', 'TA', 'SA'];
+
+function botAuction(view: PlayerView, seat: Seat, level: BotLevel, rand: () => number): Action {
+  const opts = view.auctionOptions!;
+  const c = view.contract;
+  const hand = view.hand;
+  const myTeam = teamOf(seat);
+  const pass: Action = { type: 'pass' };
+  const noise = level === 'easy' ? (rand() - 0.5) * 30 : 0;
+
+  if (opts.canSurcoinche) {
+    const est = expectedAttack(hand, c!.trump) + noise;
+    return est >= c!.value + 30 && c!.value < CAPOT_VALUE ? { type: 'surcoinche' } : pass;
+  }
+
+  // Coinche : la défense est longue et forte dans l'atout adverse (calibré : ~60 % de chutes)
+  if (opts.canCoinche && c && c.value <= 110) {
+    const strength = coincheEstimate(hand, c.trump) + c.value - 100 + noise;
+    if (strength >= (level === 'hard' ? 60 : 66)) return { type: 'coinche' };
+  }
+
+  // Soutien du partenaire
+  if (c && teamOf(c.seat) === myTeam) {
+    if (c.seat !== partnerOf(seat)) return pass;
+    // On ne soutient qu'une fois : sa propre main a déjà été comptée si on a annoncé
+    if (view.auction.some((b) => b.seat === seat && b.kind === 'bid')) return pass;
+    const support = supportValue(hand, c.trump);
+    const raise = Math.floor(support / 10) * 10;
+    const target = c.value + raise;
+    const value = opts.values.filter((v) => v <= Math.min(160, target) && v !== CAPOT_VALUE).pop();
+    if (raise >= 20 && value !== undefined) return { type: 'contract', value, trump: c.trump };
+    return pass;
+  }
+
+  let best: Trump = 'S';
+  let bestPts = -1;
+  for (const t of TRUMP_CHOICES) {
+    const p = expectedAttack(hand, t);
+    if (p > bestPts) {
+      bestPts = p;
+      best = t;
+    }
+  }
+  bestPts += noise - BID_MARGIN[level];
+  // Un adversaire a déjà annoncé : on ne surenchérit qu'avec une vraie marge
+  if (c) bestPts -= 6;
+  const want = bestPts >= 175 && level !== 'easy' ? CAPOT_VALUE : Math.floor(bestPts / 10) * 10;
+  const value = opts.values.filter((v) => v <= want).pop();
+  if (value !== undefined && value >= 80) return { type: 'contract', value, trump: best };
+  return pass;
+}
+
+/** Ce que le joueur ajoute au contrat de son partenaire. */
+function supportValue(hand: Card[], trump: Trump): number {
+  const has = (r: Rank, s: Suit) => hand.includes(`${r}${s}`);
+  let v = 0;
+  for (const s of SUITS) {
+    if (trump === 'TA') {
+      if (has('J', s)) v += 12;
+      if (has('9', s) && has('J', s)) v += 8;
+    } else if (trump === 'SA') {
+      if (has('A', s)) v += 14;
+      if (has('T', s) && has('A', s)) v += 6;
+    } else if (s === trump) {
+      if (has('J', s)) v += 20;
+      if (has('9', s)) v += 10;
+      if (has('K', s) && has('Q', s)) v += 20;
+      if (hand.filter((c) => suitOf(c) === s).length >= 3) v += 5;
+    } else if (has('A', s)) v += 10;
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------------------
 // Jeu de la carte
 
 interface Knowledge {
-  trump: Suit;
+  trump: Trump;
   unseen: Set<Card>;
   /** voids[seat] = couleurs que ce joueur n'a plus (déduites). */
-  voids: Set<Suit>[];
+  voids: Set<Trump>[];
 }
 
 function analyse(view: PlayerView, seat: Seat): Knowledge {
   const trump = view.trump!;
   const played = new Set<Card>();
-  const voids: Set<Suit>[] = [new Set(), new Set(), new Set(), new Set()];
+  const voids: Set<Trump>[] = [new Set(), new Set(), new Set(), new Set()];
   const tricks: TrickCard[][] = [...view.tricks.map((t) => t.cards), view.trick];
   for (const cards of tricks) {
     if (!cards.length) continue;
@@ -92,7 +220,7 @@ function analyse(view: PlayerView, seat: Seat): Knowledge {
       const cs = suitOf(card);
       if (cs !== led) {
         voids[s]!.add(led);
-        if (cs !== trump) {
+        if (isSuit(trump) && cs !== trump) {
           if (led === trump) voids[s]!.add(trump);
           else {
             // Ne pas couper alors que le partenaire n'était pas maître = plus d'atout
@@ -117,21 +245,23 @@ function isMaster(card: Card, k: Knowledge): boolean {
   return true;
 }
 
-function opponentsMayHave(suit: Suit, seat: Seat, k: Knowledge): boolean {
+function opponentsMayHave(suit: Trump, seat: Seat, k: Knowledge): boolean {
   const opps = [(seat + 1) % 4, (seat + 3) % 4];
   const anyUnseen = [...k.unseen].some((c) => suitOf(c) === suit);
   return anyUnseen && opps.some((o) => !k.voids[o]!.has(suit));
 }
 
 function opponentsCanRuff(suit: Suit, seat: Seat, k: Knowledge): boolean {
+  const trump = k.trump;
+  if (!isSuit(trump)) return false;
   const opps = [(seat + 1) % 4, (seat + 3) % 4];
-  return opps.some((o) => k.voids[o]!.has(suit) && !k.voids[o]!.has(k.trump)) && [...k.unseen].some((c) => suitOf(c) === k.trump);
+  return opps.some((o) => k.voids[o]!.has(suit) && !k.voids[o]!.has(trump)) && [...k.unseen].some((c) => suitOf(c) === trump);
 }
 
-const byPointsAsc = (trump: Suit) => (a: Card, b: Card) =>
+const byPointsAsc = (trump: Trump) => (a: Card, b: Card) =>
   cardPoints(a, trump) - cardPoints(b, trump) || cardStrength(a, trump) - cardStrength(b, trump);
 
-function cheapest(cards: Card[], trump: Suit): Card {
+function cheapest(cards: Card[], trump: Trump): Card {
   // Évite de gaspiller de l'atout si possible
   const nonTrump = cards.filter((c) => suitOf(c) !== trump);
   const pool = nonTrump.length ? nonTrump : cards;

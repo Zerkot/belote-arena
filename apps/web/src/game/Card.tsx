@@ -1,6 +1,17 @@
-import { Card, RANK_LABEL, SUIT_SYMBOL, Suit, isRed, rankOf, suitOf } from '@belote/engine';
+import { Card, RANK_LABEL, SUIT_SYMBOL, Suit, TRUMP_NAME, Trump, isRed, isSuit, rankOf, suitOf } from '@belote/engine';
+import { DeckStyle, cardSvg } from './cardArt';
+import { usePrefs } from '../prefs';
 
-export function CardFace({ card }: { card: Card }) {
+export function CardFace({ card, deck }: { card: Card; deck?: DeckStyle }) {
+  const style = usePrefs().deck;
+  const d = deck ?? style;
+  if (d !== 'epure') {
+    return <div className="card art" aria-label={cardName(card)} dangerouslySetInnerHTML={{ __html: cardSvg(card, d) }} />;
+  }
+  return <PlainFace card={card} />;
+}
+
+function PlainFace({ card }: { card: Card }) {
   const r = rankOf(card);
   const s = suitOf(card);
   const face = r === 'J' || r === 'Q' || r === 'K';
@@ -36,4 +47,14 @@ export const cardName = (c: Card) => `${RANK_NAME[rankOf(c)]} de ${SUIT_FULL[sui
 
 export function SuitIcon({ suit }: { suit: Suit }) {
   return <span className={`suit ${isRed(suit) ? 'red' : 'black'}`}>{SUIT_SYMBOL[suit]}</span>;
+}
+
+/** Atout : symbole de couleur, ou « TA » / « SA » en coinche. */
+export function TrumpIcon({ trump }: { trump: Trump }) {
+  if (isSuit(trump)) return <SuitIcon suit={trump} />;
+  return (
+    <span className="suit txt" title={TRUMP_NAME[trump]}>
+      {trump}
+    </span>
+  );
 }

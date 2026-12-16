@@ -8,11 +8,15 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - Belote classique à 4, en 2 équipes. Retourne et 2 tours d'enchères, puis distribution 3+2 / 3.
 - Règles officielles du jeu de la carte : fournir, monter à l'atout, couper, surcouper ou sous-couper, défausse libre si le partenaire est maître.
 - Belote-rebelote annoncée automatiquement, dix de der, capot (252), dedans, litige (points en suspens pour la donne suivante).
+- **Belote coinchée** : 8 cartes chacun, enchères de 80 à 160 puis Capot, atout à la couleur, **Tout Atout** ou **Sans Atout**, coinche (×2) et surcoinche (×4).
+  - Tout Atout : V 14, 9 9, A 6, 10 5, R 3, D 1. Sans Atout : A 19, 10 10, R 4, D 3, V 2. Chaque couleur vaut 38, soit 162 avec le dix de der.
+  - En Tout Atout, on fournit et on monte dans la couleur demandée. En Sans Atout, on fournit. On ne coupe jamais.
+  - Contrat réussi si l'attaque, belote comprise, atteint son contrat et fait plus que la défense (capot annoncé : tous les plis). Réussi : contrat + points faits. Coinché : contrat × 2 (ou × 4) + 160. Chuté : la défense marque 160 + contrat × multiplicateur.
 - IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître (deux niveaux de jeu, trois profils d'enchères).
 
 **La compétition**
 - **Glicko-2**, l'algorithme utilisé par les grands sites d'échecs : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
-- Une cote par cadence : **Blitz** (501 pts, 8 s par coup), **Rapide** (1001 pts, 15 s), **Classique** (1001 pts, 30 s).
+- Une cote par variante et par cadence. Belote : **Blitz** (501 pts, 8 s par coup), **Rapide** (1001 pts, 15 s), **Classique** (1001 pts, 30 s). Coinche : Blitz (1000 pts, 10 s), Rapide (1500 pts, 15 s), Classique (2000 pts, 30 s).
 - Cote provisoire « ? » au début. Le RD remonte en cas d'inactivité.
 - 9 rangs, de Bois à Légende, avec barre de progression, promotions et rétrogradations.
 - Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche, comme aux échecs.
@@ -21,6 +25,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - Classement par cadence, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
 
 **La fluidité**
+- **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or) ; *4 couleurs*, pour lire les couleurs d'un coup d'œil ; *Épuré*. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
 - Cartes animées (motion) : la carte part de ta main vers le pli, les plis sont ramassés vers le gagnant, les donnes sont distribuées.
 - **Pré-sélection** (comme un pré-coup aux échecs) : touche une carte avant ton tour, elle part dès que c'est à toi.
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
@@ -120,7 +125,6 @@ Côté iOS, c'est la même chose avec `ios`, mais il faut un Mac avec Xcode.
 
 ## Pistes pour la suite
 
-- Coinche / contrée (enchères 80 à 160, coinche, surcoinche) avec une cote séparée
 - Annonces (tierce, cinquante, cent, carrés)
 - Saisons avec remise à zéro douce et récompenses de rang
 - Rejeu des parties et analyse coup par coup (« meilleur coup » calculé par simulation)
