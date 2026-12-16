@@ -1,0 +1,123 @@
+import { useSyncExternalStore } from 'react';
+import type { ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus } from '@belote/engine';
+import type { GameSource } from './game/source';
+
+/** Version démo : une seule page, sans serveur (jeu contre l'IA uniquement). */
+export const DEMO = import.meta.env.MODE === 'demo';
+/** URL du serveur. Vide = même origine (web). Obligatoire pour l'appli mobile Capacitor. */
+export const SERVER_URL: string = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? '';
+
+export type Screen = 'home' | 'game' | 'leaderboard' | 'profile';
+
+export interface Session {
+  token: string;
+  user: PublicUser;
+  ratings: ModeRating[];
+}
+
+export interface AppState {
+  screen: Screen;
+  profileName: string | null;
+  session: Session | null;
+  game: GameSource | null;
+  queue: QueueStatus | null;
+  lobby: PrivateLobby | null;
+  online: OnlineStats | null;
+  connected: boolean;
+  authOpen: boolean;
+  toast: { id: number; text: string; tone?: 'error' | 'info' } | null;
+  lastMode: ModeId;
+}
+
+function createStore<T extends object>(initial: T) {
+  let state = initial;
+  const subs = new Set<() => void>();
+  return {
+    get: () => state,
+    set(patch: Partial<T> | ((s: T) => Partial<T>)) {
+      const p = typeof patch === 'function' ? patch(state) : patch;
+      state = { ...state, ...p };
+      subs.forEach((f) => f());
+    },
+    subscribe(f: () => void) {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+  };
+}
+
+export const safeStorage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* stockage indisponible */
+    }
+  },
+  remove(key: string) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* rien */
+    }
+  },
+};
+
+function loadSession(): Session | null {
+  if (DEMO) return null;
+  try {
+    const raw = safeStorage.get('ba.session');
+    return raw ? (JSON.parse(raw) as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const store = createStore<AppState>({
+  screen: 'home',
+  profileName: null,
+  session: loadSession(),
+  game: null,
+  queue: null,
+  lobby: null,
+  online: null,
+  connected: false,
+  authOpen: false,
+  toast: null,
+  lastMode: (safeStorage.get('ba.mode') as ModeId) || 'rapide',
+});
+
+export function useApp<R>(sel: (s: AppState) => R): R {
+  return useSyncExternalStore(store.subscribe, () => sel(store.get()), () => sel(store.get()));
+}
+
+let toastId = 0;
+export function toast(text: string, tone: 'error' | 'info' = 'info') {
+  const id = ++toastId;
+  store.set({ toast: { id, text, tone } });
+  setTimeout(() => {
+    if (store.get().toast?.id === id) store.set({ toast: null });
+  }, 3200);
+}
+
+export function saveSession(s: Session | null) {
+  store.set({ session: s });
+  if (s) safeStorage.set('ba.session', JSON.stringify(s));
+  else safeStorage.remove('ba.session');
+}
+
+export function go(screen: Screen, profileName: string | null = null) {
+  store.set({ screen, profileName });
+  try {
+    window.scrollTo({ top: 0 });
+  } catch {
+    /* rien */
+  }
+}

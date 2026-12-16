@@ -1,0 +1,16 @@
+# Déploiement Render (Blueprint). Le disque persistant demande une offre payante ;
+# sans disque, la base SQLite est remise à zéro à chaque déploiement.
+services:
+  - type: web
+    name: belote-arena
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1

@@ -1,0 +1,120 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import { io as ioc, Socket } from 'socket.io-client';
+import { GameOverInfo, GameUpdate, ProfileResponse, botAction } from '@belote/engine';
+import { createApp } from '../src/app.js';
+
+const fast = { trickEnd: 5, handEnd: 5, allPassed: 5, botMin: 1, botMax: 2, afkDelay: 1, grace: 50 };
+let ctx: ReturnType<typeof createApp>;
+let base = '';
+
+beforeAll(async () => {
+  ctx = createApp({ dbFile: ':memory:', secret: 'test', lobby: { casualBotFillMs: 300, timings: fast } });
+  await new Promise<void>((r) => ctx.server.listen(0, r));
+  base = `http://127.0.0.1:${(ctx.server.address() as AddressInfo).port}`;
+});
+afterAll(() => ctx.close());
+
+async function post(path: string, body: unknown, token?: string) {
+  const res = await fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+/** Client automatique : joue avec l'IA dès que c'est son tour. */
+function autoClient(token: string) {
+  const socket: Socket = ioc(base, { auth: { token }, transports: ['websocket'] });
+  const over = new Promise<GameOverInfo>((resolve) => socket.on('game:over', resolve));
+  let lastKey = '';
+  socket.on('game:update', (u: GameUpdate) => {
+    const v = u.view;
+    if (v.turn !== v.seat || v.seat === null) return;
+    const key = `${v.handNumber}-${v.phase}-${v.trick.length}-${v.tricks.length}-${v.bids.length}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    socket.emit('game:action', { roomId: u.meta.roomId, action: botAction(v, 'normal') });
+  });
+  return { socket, over };
+}
+
+describe('serveur', () => {
+  it('inscription, connexion et refus des doublons', async () => {
+    const r = await post('/api/auth/register', { username: 'Alice', password: 'secret1' });
+    expect(r.status).toBe(200);
+    expect(r.body.token).toBeTruthy();
+    expect((await post('/api/auth/register', { username: 'alice', password: 'secret1' })).status).toBe(409);
+    expect((await post('/api/auth/login', { username: 'Alice', password: 'mauvais' })).status).toBe(401);
+    expect((await post('/api/auth/login', { username: 'ALICE', password: 'secret1' })).status).toBe(200);
+  });
+
+  it('un invité ne peut pas jouer en classé mais peut jouer contre des bots', async () => {
+    const g = await post('/api/auth/guest', {});
+    expect(g.body.user.isGuest).toBe(true);
+    const c = autoClient(g.body.token);
+    const err = new Promise<string>((r) => c.socket.on('error:msg', r));
+    c.socket.emit('queue:join', { mode: 'blitz', ranked: true });
+    expect(await err).toMatch(/compte/);
+    c.socket.emit('queue:join', { mode: 'blitz', ranked: false });
+    const info = await c.over;
+    expect(info.ranked).toBe(false);
+    expect(Math.max(...info.scores)).toBeGreaterThanOrEqual(501);
+    c.socket.close();
+  }, 30_000);
+
+  it('partie classée complète entre 4 joueurs : les cotes évoluent', async () => {
+    const tokens: string[] = [];
+    for (const name of ['Bob', 'Carla', 'David', 'Emma']) tokens.push((await post('/api/auth/register', { username: name, password: 'motdepasse' })).body.token);
+    const clients = tokens.map(autoClient);
+    await Promise.all(clients.map((c) => new Promise<void>((r) => c.socket.on("connect", () => r()))));
+    for (const c of clients) c.socket.emit('queue:join', { mode: 'blitz', ranked: true });
+    const results = await Promise.all(clients.map((c) => c.over));
+    const info = results[0]!;
+    expect(info.ranked).toBe(true);
+    expect(info.ratingChanges).toHaveLength(4);
+    const winners = info.ratingChanges.filter((c) => c.seat % 2 === info.winner);
+    const losers = info.ratingChanges.filter((c) => c.seat % 2 !== info.winner);
+    for (const w of winners) expect(w.delta).toBeGreaterThan(0);
+    for (const l of losers) expect(l.delta).toBeLessThan(0);
+
+    const lb = (await (await fetch(`${base}/api/leaderboard?mode=blitz`)).json()) as any;
+    expect(lb.entries).toHaveLength(4);
+    expect(lb.entries[0].rating).toBeGreaterThan(1500);
+
+    const prof = (await (await fetch(`${base}/api/profile/Bob`)).json()) as ProfileResponse;
+    expect(prof.ratings[0]!.games).toBe(1);
+    expect(prof.history).toHaveLength(1);
+    expect(prof.recent[0]!.ranked).toBe(true);
+    expect(prof.stats.hands).toBeGreaterThan(0);
+    for (const c of clients) c.socket.close();
+  }, 60_000);
+
+  it('table privée : code, invitation, IA pour compléter', async () => {
+    const host = (await post('/api/auth/register', { username: 'Hote', password: 'motdepasse' })).body.token;
+    const friend = (await post('/api/auth/register', { username: 'Amie', password: 'motdepasse' })).body.token;
+    const h = autoClient(host);
+    const f = autoClient(friend);
+    const lobby = new Promise<any>((r) => h.socket.on('private:lobby', r));
+    h.socket.emit('private:create', { mode: 'blitz' });
+    const l = await lobby;
+    expect(l.code).toMatch(/^[A-Z0-9]{5}$/);
+    const joined = new Promise<any>((r) => f.socket.on('private:lobby', r));
+    f.socket.emit('private:join', { code: l.code.toLowerCase() });
+    expect((await joined).seats.filter(Boolean)).toHaveLength(2);
+    h.socket.emit('private:start');
+    const [a, b] = await Promise.all([h.over, f.over]);
+    expect(a.ranked).toBe(false);
+    expect(a.roomId).toBe(b.roomId);
+    h.socket.close();
+    f.socket.close();
+  }, 60_000);
+
+  it('refuse un socket sans jeton valide', async () => {
+    const s = ioc(base, { auth: { token: 'nope' }, transports: ['websocket'] });
+    const err = await new Promise<Error>((r) => s.on('connect_error', r));
+    expect(err.message).toBe('unauthorized');
+    s.close();
+  });
+});

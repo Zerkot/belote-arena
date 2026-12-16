@@ -1,0 +1,32 @@
+{
+  "name": "belote-arena",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Belote en ligne compétitive avec classement Glicko-2 (Elo nouvelle génération)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:server & npm run dev:web",
+    "dev:server": "npm run dev -w @belote/server",
+    "dev:web": "npm run dev -w @belote/web",
+    "build": "npm run build -w @belote/web && npm run build -w @belote/server",
+    "build:demo": "npm run build:demo -w @belote/web",
+    "start": "npm run start -w @belote/server",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/engine && tsc -p apps/server && tsc -p apps/web",
+    "simulate": "tsx scripts/simulate.ts",
+    "e2e": "tsx scripts/e2e-ranked.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
