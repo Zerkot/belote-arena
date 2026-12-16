@@ -185,7 +185,11 @@ function halfFigure(r: Rank, s: Suit, ink: string) {
     `<path d="M84 99 L116 99 L113 142 L87 142Z" fill="${sc.panel}" stroke="${L}" stroke-width="1"/>`,
   );
   for (let y = 108; y < 142; y += 11) {
-    p.push(`<path d="M100 ${y - 5} L105 ${y} L100 ${y + 5} L95 ${y}Z" fill="${sc.robe}" stroke="${L}" stroke-width=".5"/>`);
+    // motif en quatre-feuilles (pas de losange : on ne doit pas le confondre avec un carreau)
+    p.push(
+      `<g fill="${sc.robe}" stroke="${L}" stroke-width=".4"><circle cx="100" cy="${y - 2.6}" r="2.3"/><circle cx="100" cy="${y + 2.6}" r="2.3"/><circle cx="97.4" cy="${y}" r="2.3"/><circle cx="102.6" cy="${y}" r="2.3"/></g>`,
+      `<circle cx="100" cy="${y}" r="1.2" fill="${sc.trim}"/>`,
+    );
     p.push(`<circle cx="90" cy="${y + 4}" r="1.4" fill="${sc.robe}"/><circle cx="110" cy="${y + 4}" r="1.4" fill="${sc.robe}"/>`);
   }
   // Cou
@@ -207,7 +211,7 @@ function halfFigure(r: Rank, s: Suit, ink: string) {
       const y = 97 + Math.sin(t * Math.PI) * 6;
       p.push(`<circle cx="${x}" cy="${y}" r="1.9" fill="${C.white}" stroke="${L}" stroke-width=".5"/>`);
     }
-    p.push(`<path d="M100 103 L103 107 L100 111 L97 107Z" fill="${C.red}" stroke="${L}" stroke-width=".6"/>`);
+    p.push(`<ellipse cx="100" cy="107" rx="2.6" ry="3.4" fill="${C.red}" stroke="${L}" stroke-width=".6"/>`);
   } else {
     for (let x = 78; x <= 122; x += 5.5) p.push(`<circle cx="${x}" cy="97" r="4" fill="${C.white}" stroke="${L}" stroke-width=".7"/>`);
   }
@@ -241,7 +245,7 @@ function halfFigure(r: Rank, s: Suit, ink: string) {
       `<path d="M82 52 L80 33 L88 42 L94 27 L100 39 L106 27 L112 42 L120 33 L118 52Z" fill="${C.gold}" stroke="${L}" stroke-width="1"/>`,
       `<path d="M83 49 L117 49" stroke="${C.goldDark}" stroke-width="1"/>`,
       `<rect x="81" y="49" width="38" height="7" rx="1.5" fill="${C.gold}" stroke="${L}" stroke-width=".9"/>`,
-      `<circle cx="90" cy="52.5" r="1.9" fill="${C.red}"/><rect x="98" y="50.5" width="4" height="4" fill="${sc.trim === C.gold ? C.blue : sc.trim}" transform="rotate(45 100 52.5)"/><circle cx="110" cy="52.5" r="1.9" fill="${C.red}"/>`,
+      `<circle cx="90" cy="52.5" r="1.9" fill="${C.red}"/><circle cx="100" cy="52.5" r="2.1" fill="${sc.trim === C.gold ? C.blue : sc.trim}"/><circle cx="110" cy="52.5" r="1.9" fill="${C.red}"/>`,
       `<circle cx="80" cy="33" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="94" cy="27" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="106" cy="27" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="120" cy="33" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/>`,
       `<path d="M88 45 L100 41 L112 45" fill="none" stroke="${C.red}" stroke-width="1.4"/>`,
     );
@@ -281,8 +285,13 @@ function halfFigure(r: Rank, s: Suit, ink: string) {
   }
   if (r === 'J') p.push(`<ellipse cx="143" cy="118" rx="6" ry="5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`);
 
-  // Enseigne dans le cadre
-  p.push(pip(s, r === 'K' ? 146 : 54, 42, 17, ink));
+  // Enseigne dans le cadre, sur un médaillon blanc pour qu'elle se détache du dessin
+  const bx = r === 'K' ? 146 : 54;
+  p.push(
+    `<circle cx="${bx}" cy="43" r="12.5" fill="${C.white}" stroke="${ink}" stroke-width="1.8"/>`,
+    `<circle cx="${bx}" cy="43" r="10" fill="none" stroke="${ink}" stroke-width=".6" opacity=".5"/>`,
+    pip(s, bx, 43, 14, ink),
+  );
   return p.join('');
 }
 

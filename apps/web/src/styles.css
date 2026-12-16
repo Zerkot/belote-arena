@@ -2106,3 +2106,107 @@ table.lb {
     top: calc(var(--ch) * -0.06);
   }
 }
+
+/* ------------------------------------------------------------------ annonces plein écran */
+.announce {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.78));
+  cursor: pointer;
+}
+.announce-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: min(420px, 100%);
+  max-width: 640px;
+  padding: 26px 30px 16px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #0b3a2c, #06231a);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 6px rgba(242, 193, 78, 0.15), 0 30px 80px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+.announce-box.theirs {
+  border-color: #ff8a95;
+  box-shadow: 0 0 0 6px rgba(255, 138, 149, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.announce-kicker {
+  font: 800 13px var(--ui);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.announce-box.theirs .announce-kicker {
+  color: #ff8a95;
+}
+.announce-who {
+  font-size: 18px;
+  color: var(--ink);
+}
+.announce-word {
+  font: 800 clamp(40px, 9vw, 72px) / 1.05 var(--display);
+  color: var(--gold);
+  text-shadow: 0 4px 24px rgba(242, 193, 78, 0.35);
+}
+.announce-box.theirs .announce-word {
+  color: #ffd0d5;
+  text-shadow: 0 4px 24px rgba(255, 138, 149, 0.35);
+}
+.announce-pts {
+  font: 700 20px var(--ui);
+  color: var(--ink);
+  opacity: 0.9;
+}
+.announce-sets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 22px;
+  margin-top: 8px;
+}
+.announce-set {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.announce-cards {
+  --cw: 62px;
+  display: flex;
+}
+.announce-card {
+  width: 62px;
+  height: 88px;
+  margin: 0 -8px;
+}
+.announce-lost {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+.announce .tap {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+@media (max-width: 560px) {
+  .announce-cards {
+    --cw: 46px;
+  }
+  .announce-card {
+    width: 46px;
+    height: 65px;
+    margin: 0 -7px;
+  }
+}

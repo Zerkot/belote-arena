@@ -25,7 +25,7 @@ const CARRE_ORDER: readonly Rank[] = ['Q', 'K', 'T', 'A', '9', 'J'];
 const RANK_NAME: Record<Rank, string> = { '7': '7', '8': '8', '9': '9', T: '10', J: 'valets', Q: 'dames', K: 'rois', A: 'as' };
 
 export function declarationName(d: Declaration): string {
-  if (d.kind === 'carre') return `Carré de ${RANK_NAME[d.top]}`;
+  if (d.kind === 'carre') return d.top === 'A' ? "Carré d'as" : `Carré de ${RANK_NAME[d.top]}`;
   return d.kind === 'tierce' ? 'Tierce' : d.kind === 'cinquante' ? 'Cinquante' : 'Cent';
 }
 

@@ -418,6 +418,13 @@ describe('coinche : annonces', () => {
       applyAction(g, 1, { type: 'play', card: viewFor(g, 1).legal[0]! });
       expect(viewFor(g, 2).declarations.some((x) => x.seat === 1)).toBe(true);
       expect(g.lastCall!.seat === 1 || g.lastCall!.word.includes('elote')).toBe(true);
+      expect(g.lastCall!.decl || g.lastCall!.seat !== 1).toBe(true);
+      // on entend « Tierce », mais les cartes restent cachées jusqu'à la fin du premier pli
+      expect(viewFor(g, 2).declarations.every((x) => x.cards.length === 0)).toBe(true);
+      for (const s of [2, 3]) applyAction(g, s, { type: 'play', card: viewFor(g, s).legal[0]! });
+      advance(g, seededRng(1));
+      const after = viewFor(g, 0).declarations;
+      for (const x of after) expect(x.cards.length > 0).toBe(teamOf(x.seat) === g.declTeam);
       return;
     }
     throw new Error('aucune annonce trouvée');

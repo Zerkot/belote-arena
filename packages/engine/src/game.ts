@@ -81,7 +81,10 @@ export interface HandResult {
   scoresAfter: [number, number];
 }
 
-export interface BeloteCall { seat: Seat; word: string; seq: number }
+export interface BeloteCall { seat: Seat; word: string; seq: number; /** Contient une annonce (tierce, carré…) */ decl?: boolean }
+
+/** Pauses laissées aux clients pour afficher les annonces en plein écran (ms). */
+export const ANNOUNCE_TIMING = { declare: 1800, reveal: 3000 };
 
 /** Distribution : paquets donnés dans l'ordre (le client les anime, le serveur attend la fin). */
 export interface DealInfo {
@@ -458,7 +461,8 @@ function playCard(state: GameState, seat: Seat, card: Card) {
   }
   if (words.length) {
     state.callSeq += 1;
-    state.lastCall = { seat, word: words.join(' · '), seq: state.callSeq };
+    const decl = state.tricks.length === 0 && state.declarations.some((d) => d.seat === seat);
+    state.lastCall = { seat, word: words.join(' · '), seq: state.callSeq, decl };
   }
   if (state.trick.length === 4) {
     state.trickWinner = state.trick[trickWinnerIndex(state.trick, state.trump!)]!.seat;
@@ -775,11 +779,26 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
   };
 }
 
+/**
+ * Pendant le premier pli, on n'entend que le nom de l'annonce (« Cinquante ») : les cartes restent cachées.
+ * À la fin du premier pli, l'équipe qui l'emporte montre ses cartes ; l'autre garde les siennes.
+ */
 function revealedDeclarations(state: GameState): Declaration[] {
   if (!state.declarations.length) return [];
-  if (state.tricks.length > 0 || state.phase === 'handEnd' || state.phase === 'gameOver') return state.declarations.slice();
+  const hide = (d: Declaration): Declaration => ({ ...d, cards: [], suit: null });
+  if (state.tricks.length > 0 || state.phase === 'handEnd' || state.phase === 'gameOver') {
+    return state.declarations.map((d) => (teamOf(d.seat) === state.declTeam ? { ...d, cards: d.cards.slice() } : hide(d)));
+  }
   const played = new Set(state.trick.map((t) => t.seat));
-  return state.declarations.filter((d) => played.has(d.seat));
+  return state.declarations.filter((d) => played.has(d.seat)).map(hide);
+}
+
+/** Pause supplémentaire à marquer après cet état, pour laisser voir les annonces. */
+export function announcePause(state: GameState, lastCallSeqShown: number): number {
+  let ms = 0;
+  if (state.lastCall?.decl && state.lastCall.seq !== lastCallSeqShown) ms += ANNOUNCE_TIMING.declare;
+  if (state.phase === 'trickEnd' && state.tricks.length === 0 && state.declTeam !== null) ms += ANNOUNCE_TIMING.reveal;
+  return ms;
 }
 
 /** Joueur qui doit agir (ou null si le moteur attend un `advance`). */

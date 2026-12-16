@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import {
   Action, BotLevel, GameMode, GameOverInfo, GameState, GameUpdate, IllegalAction, Rating, RatingChange, RoomKind, RoomMeta,
-  SeatPlayer, actorToPlay, advance, dealDuration, applyAction, botAction, createGame, previewDeltas, viewFor, winProbability,
+  SeatPlayer, actorToPlay, advance, announcePause, dealDuration, applyAction, botAction, createGame, previewDeltas, viewFor, winProbability,
 } from '@belote/engine';
 import type { Store } from './store.js';
 
@@ -44,6 +44,7 @@ export class GameRoom {
   private timer: NodeJS.Timeout | null = null;
   private previews: { win: number; loss: number }[][] | null = null;
   private dealShown = 0;
+  private callShown = 0;
 
   constructor(
     private io: Server,
@@ -89,12 +90,20 @@ export class GameRoom {
       this.finish();
       return;
     }
+    // Annonces affichées en plein écran chez les joueurs : on leur laisse le temps
+    const pause = announcePause(st, this.callShown) * this.timings.deal;
+    if (st.lastCall) this.callShown = st.lastCall.seq;
     if (st.phase === 'trickEnd' || st.phase === 'handEnd') {
-      const delay = st.phase === 'trickEnd' ? this.timings.trickEnd : st.lastResult?.allPassed ? this.timings.allPassed : this.timings.handEnd;
+      const delay = pause + (st.phase === 'trickEnd' ? this.timings.trickEnd : st.lastResult?.allPassed ? this.timings.allPassed : this.timings.handEnd);
       this.timer = setTimeout(() => {
         advance(this.state, cryptoRng);
         this.step();
       }, delay);
+      this.broadcast();
+      return;
+    }
+    if (pause > 0) {
+      this.timer = setTimeout(() => this.step(), pause);
       this.broadcast();
       return;
     }

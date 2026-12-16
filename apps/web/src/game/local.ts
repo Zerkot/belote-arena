@@ -1,7 +1,7 @@
 // Partie hors-ligne : le moteur et l'IA tournent dans le navigateur.
 import {
   Action, BotLevel, GameMode, GameOverInfo, GameState, RoomMeta, actorToPlay, advance, applyAction, botAction,
-  createGame, dealDuration, previewDeltas, updateTeams, viewFor, winProbability,
+  announcePause, createGame, dealDuration, previewDeltas, updateTeams, viewFor, winProbability,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
 import { BOT_LEVELS, addPracticeStats, loadPractice, savePractice } from './practice';
@@ -29,6 +29,7 @@ export class LocalGame implements GameSource {
   private disposed = false;
   private botRating: number;
   private dealShown = 0;
+  private callShown = 0;
 
   constructor(readonly level: BotLevel, readonly mode: GameMode, saved?: LocalSave) {
     this.botRating = BOT_LEVELS.find((l) => l.id === level)!.rating;
@@ -40,6 +41,7 @@ export class LocalGame implements GameSource {
       this.state.declarations ??= [];
       this.state.declTeam ??= null;
       this.dealShown = this.state.deal.seq;
+      this.callShown = this.state.lastCall?.seq ?? 0;
       this.names = saved.names;
       this.id = saved.id;
     } else {
@@ -114,12 +116,19 @@ export class LocalGame implements GameSource {
       this.emit();
       return;
     }
+    const pause = announcePause(st, this.callShown);
+    if (st.lastCall) this.callShown = st.lastCall.seq;
     if (st.phase === 'trickEnd' || st.phase === 'handEnd') {
-      const d = st.phase === 'trickEnd' ? T.trickEnd : st.lastResult?.allPassed ? T.allPassed : T.handEnd;
+      const d = pause + (st.phase === 'trickEnd' ? T.trickEnd : st.lastResult?.allPassed ? T.allPassed : T.handEnd);
       this.timer = setTimeout(() => {
         advance(this.state, Math.random);
         this.step();
       }, d);
+      this.emit();
+      return;
+    }
+    if (pause > 0) {
+      this.timer = setTimeout(() => this.step(), pause);
       this.emit();
       return;
     }

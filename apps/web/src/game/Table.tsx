@@ -8,6 +8,7 @@ import type { GameSnapshot, GameSource } from './source';
 import { CardBack, CardFace, SuitIcon, TrumpIcon } from './Card';
 import { DealLayer, useDealAnimation } from './deal';
 import { useTicker } from './ticker';
+import { AnnounceOverlay } from './AnnounceOverlay';
 import { store } from '../state';
 import { GearIcon } from '../screens/Settings';
 import { isMuted, playBeloteSound, playCardSound, playLoseSound, playTurnSound, playWinSound, setMuted } from '../sound';
@@ -381,6 +382,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         </Dialog>
       )}
 
+      <AnnounceOverlay view={view} meta={meta} />
       <AnimatePresence>{over && <GameOverPanel snap={snap} onExit={onExit} onReplay={onReplay} />}</AnimatePresence>
     </div>
   );
