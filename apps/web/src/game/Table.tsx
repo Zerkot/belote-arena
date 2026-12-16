@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AuctionBid, Card, Contract, HandResult, MODES, PROVISIONAL_RD, PlayerView, RoomMeta, SUIT_NAME, SUIT_SYMBOL, SeatPlayer, Suit, TRUMP_NAME, Team, Trump,
-  VARIANT_NAME, contractLabel, isRed, isSuit, teamOf, tierFor,
+  VARIANT_NAME, contractLabel, declarationName, isRed, isSuit, suitOf, teamOf, tierFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
 import { CardBack, CardFace, SuitIcon, TrumpIcon } from './Card';
+import { DealLayer, useDealAnimation } from './deal';
+import { useTicker } from './ticker';
 import { store } from '../state';
 import { GearIcon } from '../screens/Settings';
 import { isMuted, playBeloteSound, playCardSound, playLoseSound, playTurnSound, playWinSound, setMuted } from '../sound';
@@ -63,8 +65,11 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const [call, setCall] = useState<{ seat: number; word: string; seq: number } | null>(null);
-  const myTurn = view.turn === me;
+  const deal = useDealAnimation(view);
+  const dealing = deal.active;
+  const myTurn = view.turn === me && !dealing;
   const playing = view.phase === 'playing';
+  const ticker = useTicker(view, meta);
 
   // Pré-sélection (comme un pré-coup aux échecs) : la carte part dès que c'est ton tour.
   useEffect(() => {
@@ -225,12 +230,15 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
               seat={seat}
               offset={snap.clockOffset}
               call={call?.seat === seat ? call.word : null}
+              count={deal.counts[seat] ?? 0}
+              dealing={dealing}
             />
           );
         })}
 
         <div className="trick-zone">
-          {bidding && view.turned && (
+          <DealLayer anim={deal} view={view} rel={rel} w={w} h={h} cw={cw} />
+          {bidding && view.turned && !dealing && (
             <motion.div
               key={`turned-${view.handNumber}`}
               className="turned"
@@ -263,7 +271,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
                 <motion.div
                   key={`${view.handNumber}-${t.card}`}
                   layoutId={r === 0 ? `${view.handNumber}-${t.card}` : undefined}
-                  className={`trick-card${winning ? ' winning' : ''}`}
+                  className={`trick-card${winning ? ' winning' : ''}${isSuit(view.trump) && suitOf(t.card) === view.trump ? ' trump' : ''}`}
                   style={{ left: slot.x - cw / 2, top: slot.y - ch / 2, zIndex: 10 + view.trick.indexOf(t) }}
                   custom={collectTo}
                   initial={r === 0 ? false : { x: from.x, y: from.y, opacity: 0, rotate: rot * 4, scale: 0.8 }}
@@ -275,10 +283,10 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
                       y: d.y - slot.y,
                       opacity: 0,
                       scale: 0.55,
-                      transition: { duration: 0.42, ease: [0.4, 0, 0.9, 0.6] },
+                      transition: { duration: 0.6, ease: [0.4, 0, 0.9, 0.6] },
                     }),
                   }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.8 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 30, mass: 0.9 }}
                 >
                   <CardFace card={t.card} />
                 </motion.div>
@@ -287,8 +295,8 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
           </AnimatePresence>
         </div>
 
-        {bidding && view.bidOptions && <BidPanel view={view} onBid={(take, suit) => source.act(take ? { type: 'bid', take: true, suit } : { type: 'bid', take: false })} />}
-        {view.auctionOptions && <AuctionPanel key={`${view.handNumber}-${view.auction.length}`} view={view} act={(a) => source.act(a)} />}
+        {bidding && view.bidOptions && !dealing && <BidPanel view={view} onBid={(take, suit) => source.act(take ? { type: 'bid', take: true, suit } : { type: 'bid', take: false })} />}
+        {view.auctionOptions && !dealing && <AuctionPanel key={`${view.handNumber}-${view.auction.length}`} view={view} act={(a) => source.act(a)} />}
 
         <AnimatePresence>
           {view.phase === 'handEnd' && view.lastResult && (
@@ -299,18 +307,36 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
 
       <footer className="me-zone">
         <div className="me-row">
-          <SeatBadge pos="bottom" player={meP} view={view} meta={meta} seat={me} offset={snap.clockOffset} call={call?.seat === me ? call.word : null} />
+          <SeatBadge pos="bottom" player={meP} view={view} meta={meta} seat={me} offset={snap.clockOffset} call={call?.seat === me ? call.word : null} count={0} dealing={dealing} />
           {meP.preview && !over && (
             <span className="stake" title="Variation de cote en cas de victoire / défaite">
               <b className="up">+{meP.preview.win}</b> / <b className="down">{meP.preview.loss}</b>
             </span>
           )}
-          <span className="hint">
-            {myTurn && playing ? 'À toi de jouer' : myTurn && bidding ? 'À toi de parler' : premove ? 'Carte pré-sélectionnée' : ''}
-          </span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={dealing ? 'deal' : myTurn ? `turn-${view.phase}` : premove ? 'pre' : ticker.key}
+              className={`hint${myTurn ? ' mine' : ''}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              aria-live="polite"
+            >
+              {dealing
+                ? `${shortName(meta.players[view.dealer]?.name ?? '')} distribue…`
+                : myTurn && playing
+                  ? 'À toi de jouer'
+                  : myTurn && bidding
+                    ? 'À toi de parler'
+                    : premove
+                      ? 'Carte pré-sélectionnée'
+                      : ticker.text}
+            </motion.span>
+          </AnimatePresence>
         </div>
         {myTurn && meta.turnDeadline && <TurnBar deadline={meta.turnDeadline} total={meta.turnSeconds * 1000} offset={snap.clockOffset} />}
-        <Hand view={view} premove={premove} onCard={onCard} cw={cw} w={w} />
+        <Hand view={view} premove={premove} onCard={onCard} cw={cw} w={w} visible={deal.myVisible} myTurn={myTurn} />
       </footer>
 
       {afk && (
@@ -393,9 +419,19 @@ function ScoreBoard({ view, myTeam, them }: { view: PlayerView; myTeam: Team; th
 }
 
 function SeatBadge({
-  pos, player, view, meta, seat, offset, call,
-}: { pos: (typeof POS)[number]; player: SeatPlayer; view: PlayerView; meta: RoomMeta; seat: number; offset: number; call: string | null }) {
-  const active = view.turn === seat;
+  pos, player, view, meta, seat, offset, call, count, dealing,
+}: {
+  pos: (typeof POS)[number];
+  player: SeatPlayer;
+  view: PlayerView;
+  meta: RoomMeta;
+  seat: number;
+  offset: number;
+  call: string | null;
+  count: number;
+  dealing: boolean;
+}) {
+  const active = view.turn === seat && !dealing;
   const lastBid = [...view.bids].reverse().find((b) => b.seat === seat);
   const lastAuction = [...view.auction].reverse().find((b) => b.seat === seat);
   const bidding = view.phase === 'bidding1' || view.phase === 'bidding2';
@@ -404,11 +440,10 @@ function SeatBadge({
   const bubbleTake = bidding ? !!lastBid?.take : auction && !!lastAuction && lastAuction.kind !== 'pass';
   const isTaker = view.taker === seat;
   const tier = player.rating !== null ? tierFor(player.rating) : null;
-  const count = view.handCounts[seat] ?? 0;
   return (
     <div className={`seat ${pos}${active ? ' active' : ''}${!player.connected ? ' away' : ''}`}>
       <div className="avatar-wrap">
-        {active && meta.turnDeadline && <TurnRing deadline={meta.turnDeadline} total={meta.turnSeconds * 1000} offset={offset} />}
+        {active && meta.turnDeadline && !dealing && <TurnRing deadline={meta.turnDeadline} total={meta.turnSeconds * 1000} offset={offset} />}
         <div className="avatar" style={{ background: avatarColor(player.name) }}>
           {player.isBot ? (
             <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true">
@@ -521,9 +556,12 @@ function TurnBar({ deadline, total, offset }: { deadline: number; total: number;
 
 // ---------------------------------------------------------------------------
 
-function Hand({ view, premove, onCard, cw, w }: { view: PlayerView; premove: Card | null; onCard: (c: Card) => void; cw: number; w: number }) {
+function Hand({
+  view, premove, onCard, cw, w, visible, myTurn: turn,
+}: { view: PlayerView; premove: Card | null; onCard: (c: Card) => void; cw: number; w: number; visible: Set<Card> | null; myTurn: boolean }) {
   const n = view.hand.length;
-  const myTurn = view.turn === view.seat && view.phase === 'playing';
+  const myTurn = turn && view.phase === 'playing';
+  const trump = isSuit(view.trump) ? view.trump : null;
   const step = Math.min(cw * 0.8, (Math.min(w, 900) - 28 - cw) / Math.max(1, n - 1));
   const dealtKey = useRef(view.handNumber);
   const dealing = dealtKey.current !== view.handNumber;
@@ -533,6 +571,7 @@ function Hand({ view, premove, onCard, cw, w }: { view: PlayerView; premove: Car
   return (
     <div className="hand" style={{ width: n ? cw + step * (n - 1) : 0 }}>
       {view.hand.map((c, i) => {
+        if (visible && !visible.has(c)) return null;
         const legal = !myTurn || view.legal.includes(c);
         const mid = (n - 1) / 2;
         const off = i - mid;
@@ -541,18 +580,19 @@ function Hand({ view, premove, onCard, cw, w }: { view: PlayerView; premove: Car
           <motion.button
             key={`${view.handNumber}-${c}`}
             layoutId={`${view.handNumber}-${c}`}
-            className={`hand-card${myTurn && legal ? ' playable' : ''}${myTurn && !legal ? ' illegal' : ''}${lifted ? ' pre' : ''}`}
+            className={`hand-card${myTurn && legal ? ' playable' : ''}${myTurn && !legal ? ' illegal' : ''}${lifted ? ' pre' : ''}${trump && suitOf(c) === trump ? ' trump' : ''}`}
             style={{ left: i * step, zIndex: i + 1 }}
-            initial={{ y: -320, opacity: 0, rotate: 0, scale: 0.7 }}
+            initial={{ y: -260, opacity: 0, rotate: 0, scale: 0.6 }}
             animate={{ y: lifted ? -cw * 0.32 : Math.abs(off) ** 2 * 1.6, rotate: off * 2.4, opacity: 1, scale: 1 }}
             whileHover={myTurn && legal ? { y: -cw * 0.22 } : undefined}
             whileTap={{ scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 480, damping: 34, delay: dealing ? i * 0.045 : 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32, delay: dealing && !visible ? i * 0.045 : 0 }}
             onClick={() => onCard(c)}
             aria-label={`Jouer ${c}`}
             aria-disabled={myTurn && !legal}
           >
             <CardFace card={c} />
+            {trump && suitOf(c) === trump && <span className="trump-tag">atout</span>}
           </motion.button>
         );
       })}
@@ -681,6 +721,7 @@ function HandSummary({ result, myTeam, meta, onSkip }: { result: HandResult; myT
       <span>{label}</span>
       <span className="detail">
         {result.cardPoints[t]} pts{result.beloteTeam === t ? ' + belote 20' : ''}
+        {result.annonces?.[t] ? ` + annonces ${result.annonces[t]}` : ''}
         {result.litigeAwarded > 0 && result.scored[t] > 0 && result.outcome !== 'litige' && (t === teamOf(result.taker!) ? result.outcome === 'made' : result.outcome === 'dedans') ? ` + litige ${result.litigeAwarded}` : ''}
       </span>
       <b>+{result.scored[t]}</b>
@@ -715,6 +756,11 @@ function HandSummary({ result, myTeam, meta, onSkip }: { result: HandResult; myT
           </p>
           {row(myTeam, 'Nous')}
           {row(them, 'Eux')}
+          {result.declarations?.length > 0 && (
+            <p className="sum-sub">
+              Annonces ({result.declTeam === myTeam ? 'nous' : 'eux'}) : {result.declarations.map(declarationName).join(', ')}
+            </p>
+          )}
           {result.litigeAdded > 0 && <p className="sum-sub">{result.litigeAdded} points en suspens pour la prochaine donne</p>}
         </>
       )}

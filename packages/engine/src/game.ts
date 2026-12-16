@@ -6,6 +6,7 @@ import {
   Card, Rng, Suit, SUITS, Trump, cardPoints, cardStrength, fullDeck, isCard, isSuit, isTrump, rankOf, shuffle, sortHand, suitOf,
 } from './cards.js';
 import type { Variant } from './modes.js';
+import { Declaration, declarationName, findDeclarations, winningDeclTeam } from './declarations.js';
 
 export type Seat = number; // 0..3 — le joueur suivant est (seat + 1) % 4
 export type Team = 0 | 1;
@@ -58,6 +59,11 @@ export interface HandResult {
   turned: Card | null;
   /** Coinche : le contrat joué. */
   contract: Contract | null;
+  /** Coinche : annonces qui ont compté (celles de l'équipe la mieux annoncée). */
+  declarations: Declaration[];
+  declTeam: Team | null;
+  /** Points d'annonces marqués par équipe (hors belote). */
+  annonces: [number, number];
   /** Points de cartes (avec dix de der, ou 252 en cas de capot). */
   cardPoints: [number, number];
   beloteTeam: Team | null;
@@ -75,7 +81,20 @@ export interface HandResult {
   scoresAfter: [number, number];
 }
 
-export interface BeloteCall { seat: Seat; word: 'Belote' | 'Rebelote'; seq: number }
+export interface BeloteCall { seat: Seat; word: string; seq: number }
+
+/** Distribution : paquets donnés dans l'ordre (le client les anime, le serveur attend la fin). */
+export interface DealInfo {
+  seq: number;
+  kind: 'initial' | 'complement';
+  /** Ex. [3, 2, 3] : paquets donnés à chaque joueur, tour par tour. */
+  pattern: number[];
+  packets: { seat: Seat; n: number }[];
+}
+
+/** Durées de l'animation de distribution (ms), partagées client / serveur. */
+export const DEAL_TIMING = { start: 450, packet: 330, end: 450 };
+export const dealDuration = (d: DealInfo) => DEAL_TIMING.start + d.packets.length * DEAL_TIMING.packet + DEAL_TIMING.end;
 
 export interface GameState {
   config: GameConfig;
@@ -100,6 +119,11 @@ export interface GameState {
   beloteCount: number;
   lastCall: BeloteCall | null;
   callSeq: number;
+  deal: DealInfo;
+  dealSeq: number;
+  /** Coinche : toutes les annonces de la donne (révélées au fil du premier pli). */
+  declarations: Declaration[];
+  declTeam: Team | null;
   scores: [number, number];
   litigePot: number;
   history: HandResult[];
@@ -147,6 +171,10 @@ export function createGame(config: GameConfig, rng: Rng, firstDealer?: Seat): Ga
     beloteCount: 0,
     lastCall: null,
     callSeq: 0,
+    deal: { seq: 0, kind: 'initial', pattern: [], packets: [] },
+    dealSeq: 0,
+    declarations: [],
+    declTeam: null,
     scores: [0, 0],
     litigePot: 0,
     history: [],
@@ -161,14 +189,23 @@ function dealHand(state: GameState, dealer: Seat, rng: Rng) {
   const deck = shuffle(fullDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   const coinche = variantOf(state) === 'coinche';
+  const patterns = coinche ? [[3, 2, 3], [3, 3, 2], [2, 3, 3]] : [[3, 2], [2, 3]];
+  const pattern = patterns[Math.floor(rng() * patterns.length)]!;
+  const packets: { seat: Seat; n: number }[] = [];
   let i = 0;
-  for (const n of coinche ? [3, 2, 3] : [3, 2]) {
+  for (const n of pattern) {
     for (let k = 1; k <= 4; k++) {
       const s = (dealer + k) % 4;
       hands[s]!.push(...deck.slice(i, i + n));
+      packets.push({ seat: s, n });
       i += n;
     }
   }
+  state.dealSeq += 1;
+  state.deal = { seq: state.dealSeq, kind: 'initial', pattern, packets };
+  state.declarations = [];
+  state.declTeam = null;
+  state.lastCall = null;
   state.handNumber += 1;
   state.dealer = dealer;
   state.hands = hands;
@@ -348,6 +385,9 @@ function startPlay(state: GameState) {
   state.phase = 'playing';
   state.leader = nextSeat(state.dealer);
   state.turn = state.leader;
+  state.declarations = [];
+  for (let s = 0; s < 4; s++) state.declarations.push(...findDeclarations(state.hands[s]!, s));
+  state.declTeam = winningDeclTeam(state.declarations, c.trump, state.leader);
 }
 
 function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 'bid' }>) {
@@ -378,13 +418,17 @@ function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 
   const hands = state.hands;
   hands[seat]!.push(state.turned!);
   let idx = 0;
+  const packets: { seat: Seat; n: number }[] = [];
   for (let k = 1; k <= 4; k++) {
     const s = (state.dealer + k) % 4;
     const n = s === seat ? 2 : 3;
     hands[s]!.push(...state.stock.slice(idx, idx + n));
+    packets.push({ seat: s, n });
     idx += n;
   }
   state.stock = [];
+  state.dealSeq += 1;
+  state.deal = { seq: state.dealSeq, kind: 'complement', pattern: [3], packets };
   for (let s = 0; s < 4; s++) {
     const h = hands[s]!;
     if (h.includes(`K${suit}`) && h.includes(`Q${suit}`)) state.beloteSeat = s;
@@ -402,10 +446,19 @@ function playCard(state: GameState, seat: Seat, card: Card) {
   if (!legalCards(hand, state.trick, state.trump!, seat).includes(card)) throw new IllegalAction('Carte non autorisée');
   hand.splice(hand.indexOf(card), 1);
   state.trick.push({ seat, card });
+  const words: string[] = [];
+  // Coinche : on annonce en jouant sa première carte
+  if (state.tricks.length === 0) {
+    const mine = state.declarations.filter((d) => d.seat === seat);
+    if (mine.length) words.push(mine.map(declarationName).join(' + '));
+  }
   if (seat === state.beloteSeat && suitOf(card) === state.trump && (rankOf(card) === 'K' || rankOf(card) === 'Q')) {
     state.beloteCount += 1;
+    words.push(state.beloteCount === 1 ? 'Belote' : 'Rebelote');
+  }
+  if (words.length) {
     state.callSeq += 1;
-    state.lastCall = { seat, word: state.beloteCount === 1 ? 'Belote' : 'Rebelote', seq: state.callSeq };
+    state.lastCall = { seat, word: words.join(' · '), seq: state.callSeq };
   }
   if (state.trick.length === 4) {
     state.trickWinner = state.trick[trickWinnerIndex(state.trick, state.trump!)]!.seat;
@@ -456,6 +509,9 @@ function finishAllPassed(state: GameState) {
     trump: null,
     turned: state.turned,
     contract: null,
+    declarations: [],
+    declTeam: null,
+    annonces: [0, 0],
     cardPoints: [0, 0],
     beloteTeam: null,
     beloteSeat: null,
@@ -534,6 +590,9 @@ export function scoreHand(state: GameState) {
     trump: state.trump,
     turned: state.turned,
     contract: null,
+    declarations: [],
+    declTeam: null,
+    annonces: [0, 0],
     cardPoints: pts,
     beloteTeam,
     beloteSeat: state.beloteSeat,
@@ -583,21 +642,25 @@ function scoreCoinche(state: GameState) {
   const beloteTeam = state.beloteSeat !== null && state.beloteCount === 2 ? teamOf(state.beloteSeat) : null;
   const bel: [number, number] = [0, 0];
   if (beloteTeam !== null) bel[beloteTeam] = 20;
-  const attack = pts[T] + bel[T];
-  const defense = pts[D] + bel[D];
+  const ann: [number, number] = [0, 0];
+  const counted = state.declTeam === null ? [] : state.declarations.filter((d) => teamOf(d.seat) === state.declTeam);
+  for (const d of counted) ann[teamOf(d.seat)] += d.value;
+  const attack = pts[T] + bel[T] + ann[T];
+  const defense = pts[D] + bel[D] + ann[D];
   const made = c.value === CAPOT_VALUE ? capot === T : attack >= c.value && attack > defense;
   const m = c.coinche;
   const scored: [number, number] = [0, 0];
   if (made) {
     if (m === 1) {
-      scored[T] = c.value + pts[T] + bel[T];
-      scored[D] = pts[D] + bel[D];
+      scored[T] = c.value + pts[T] + bel[T] + ann[T];
+      scored[D] = pts[D] + bel[D] + ann[D];
     } else {
-      scored[T] = c.value * m + (capot === T ? CAPOT_VALUE : 160) + bel[T];
+      scored[T] = c.value * m + (capot === T ? CAPOT_VALUE : 160) + bel[T] + ann[T];
       scored[D] = bel[D];
     }
   } else {
-    scored[D] = c.value * m + (capot === D ? CAPOT_VALUE : 160) + bel[D];
+    // Chute : la défense prend le contrat, 160 et toutes les annonces qui comptaient
+    scored[D] = c.value * m + (capot === D ? CAPOT_VALUE : 160) + bel[D] + ann[D] + ann[T];
     scored[T] = bel[T];
   }
   state.scores = [state.scores[0] + scored[0], state.scores[1] + scored[1]];
@@ -609,6 +672,9 @@ function scoreCoinche(state: GameState) {
     trump: c.trump,
     turned: null,
     contract: { ...c },
+    declarations: counted,
+    declTeam: state.declTeam,
+    annonces: made ? ann : ([T === 0 ? 0 : ann[0] + ann[1], T === 1 ? 0 : ann[0] + ann[1]] as [number, number]),
     cardPoints: pts,
     beloteTeam,
     beloteSeat: state.beloteSeat,
@@ -650,6 +716,11 @@ export interface PlayerView {
   tricks: CompletedTrick[];
   tricksWon: [number, number];
   lastCall: BeloteCall | null;
+  deal: DealInfo;
+  /** Annonces déjà déclarées (au premier pli). */
+  declarations: Declaration[];
+  /** Équipe dont les annonces comptent (connue à la fin du premier pli). */
+  declTeam: Team | null;
   scores: [number, number];
   target: number;
   litigePot: number;
@@ -689,6 +760,9 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     tricks: state.tricks.map((t) => ({ ...t, cards: t.cards.slice() })),
     tricksWon,
     lastCall: state.lastCall,
+    deal: { ...state.deal, packets: state.deal.packets.slice() },
+    declarations: revealedDeclarations(state),
+    declTeam: state.tricks.length > 0 || state.phase === 'handEnd' ? state.declTeam : null,
     scores: [...state.scores] as [number, number],
     target: state.config.targetScore,
     litigePot: state.litigePot,
@@ -699,6 +773,13 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     bidOptions: seat === null ? null : bidOptions(state, seat),
     auctionOptions: seat === null ? null : auctionOptions(state, seat),
   };
+}
+
+function revealedDeclarations(state: GameState): Declaration[] {
+  if (!state.declarations.length) return [];
+  if (state.tricks.length > 0 || state.phase === 'handEnd' || state.phase === 'gameOver') return state.declarations.slice();
+  const played = new Set(state.trick.map((t) => t.seat));
+  return state.declarations.filter((d) => played.has(d.seat));
 }
 
 /** Joueur qui doit agir (ou null si le moteur attend un `advance`). */

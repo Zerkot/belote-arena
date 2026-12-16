@@ -1,13 +1,13 @@
 // Partie hors-ligne : le moteur et l'IA tournent dans le navigateur.
 import {
   Action, BotLevel, GameMode, GameOverInfo, GameState, RoomMeta, actorToPlay, advance, applyAction, botAction,
-  createGame, previewDeltas, updateTeams, viewFor, winProbability,
+  createGame, dealDuration, previewDeltas, updateTeams, viewFor, winProbability,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
 import { BOT_LEVELS, addPracticeStats, loadPractice, savePractice } from './practice';
 
 const NAMES = ['Marcel', 'Josette', 'Raymond', 'Ginette', 'Lucien', 'Paulette', 'Gaston', 'Simone'];
-const T = { trickEnd: 950, handEnd: 3800, allPassed: 1500, botMin: 420, botMax: 900 };
+const T = { trickEnd: 1600, handEnd: 5000, allPassed: 2000, botMin: 950, botMax: 1700 };
 
 export interface LocalSave {
   state: GameState;
@@ -28,11 +28,18 @@ export class LocalGame implements GameSource {
   private over: GameOverInfo | null = null;
   private disposed = false;
   private botRating: number;
+  private dealShown = 0;
 
   constructor(readonly level: BotLevel, readonly mode: GameMode, saved?: LocalSave) {
     this.botRating = BOT_LEVELS.find((l) => l.id === level)!.rating;
     if (saved) {
       this.state = saved.state;
+      // Sauvegarde d'une version précédente : champs ajoutés depuis
+      this.state.deal ??= { seq: 0, kind: 'initial', pattern: [], packets: [] };
+      this.state.dealSeq ??= 0;
+      this.state.declarations ??= [];
+      this.state.declTeam ??= null;
+      this.dealShown = this.state.deal.seq;
       this.names = saved.names;
       this.id = saved.id;
     } else {
@@ -113,6 +120,13 @@ export class LocalGame implements GameSource {
         advance(this.state, Math.random);
         this.step();
       }, d);
+      this.emit();
+      return;
+    }
+    if (st.deal.seq !== this.dealShown) {
+      // Laisse l'animation de distribution se jouer avant la suite
+      this.dealShown = st.deal.seq;
+      this.timer = setTimeout(() => this.step(), dealDuration(st.deal));
       this.emit();
       return;
     }

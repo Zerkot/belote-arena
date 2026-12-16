@@ -4,7 +4,7 @@ import { io as ioc, Socket } from 'socket.io-client';
 import { GameOverInfo, GameUpdate, ProfileResponse, botAction } from '@belote/engine';
 import { createApp } from '../src/app.js';
 
-const fast = { trickEnd: 5, handEnd: 5, allPassed: 5, botMin: 1, botMax: 2, afkDelay: 1, grace: 50 };
+const fast = { trickEnd: 5, handEnd: 5, allPassed: 5, botMin: 1, botMax: 2, afkDelay: 1, grace: 50, deal: 0 };
 let ctx: ReturnType<typeof createApp>;
 let base = '';
 

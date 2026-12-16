@@ -61,134 +61,229 @@ function corners(r: Rank, s: Suit, color: string, big: boolean) {
 
 // ----------------------------------------------------------------------------- figures
 
-const C = { red: '#c8102e', blue: '#23479a', gold: '#f2b705', black: '#1d1d1d', green: '#2f7d32', skin: '#f6d3b1', line: '#2a2320', cream: '#fff8e8', white: '#ffffff', steel: '#cdd6de' };
+const C = {
+  red: '#c8102e',
+  redDark: '#8f0b21',
+  blue: '#21468f',
+  blueDark: '#142c5e',
+  gold: '#f2b705',
+  goldDark: '#b07f00',
+  black: '#1d1d1d',
+  green: '#2f7d32',
+  skin: '#f7d7b8',
+  skinShade: '#e8b48f',
+  lip: '#b5313c',
+  line: '#2a2320',
+  cream: '#fffaf0',
+  white: '#ffffff',
+  steel: '#d5dde4',
+};
 
 interface Scheme {
   robe: string;
+  robeDark: string;
   panel: string;
   trim: string;
   hair: string;
 }
 
 function scheme(r: Rank, s: Suit): Scheme {
-  const black = s === 'S' || s === 'C';
   const base: Record<Suit, Scheme> = {
-    H: { robe: C.red, panel: C.gold, trim: C.blue, hair: '#6b3e1e' },
-    D: { robe: C.blue, panel: C.red, trim: C.gold, hair: '#d9a441' },
-    S: { robe: C.black, panel: C.blue, trim: C.gold, hair: '#2a1a10' },
-    C: { robe: C.blue, panel: C.gold, trim: C.red, hair: '#8a5a2b' },
+    H: { robe: C.red, robeDark: C.redDark, panel: C.gold, trim: C.blue, hair: '#6b3e1e' },
+    D: { robe: C.blue, robeDark: C.blueDark, panel: C.red, trim: C.gold, hair: '#c58b2c' },
+    S: { robe: C.blue, robeDark: C.blueDark, panel: C.gold, trim: C.red, hair: '#2a1a10' },
+    C: { robe: C.red, robeDark: C.redDark, panel: C.blue, trim: C.gold, hair: '#7a4a22' },
   };
   const sc = { ...base[s] };
-  if (r === 'K') sc.hair = black ? '#9b9b9b' : '#e6e6e6';
-  if (r === 'J' && black) sc.robe = C.red;
+  if (r === 'K') sc.hair = s === 'S' || s === 'C' ? '#8d8d8d' : '#dcdcdc';
+  if (r === 'Q' && (s === 'S' || s === 'D')) sc.hair = '#3b2412';
+  if (r === 'J') [sc.robe, sc.panel] = [sc.panel === C.gold ? sc.robe : sc.panel, sc.panel === C.gold ? C.gold : sc.robe];
   return sc;
+}
+
+const L = C.line;
+
+/** Visage de face, centré en (100, 70). */
+function face(r: Rank, sc: Scheme) {
+  const p: string[] = [];
+  // Ovale du visage (menton plus fin)
+  p.push(
+    `<path d="M84.5 66 Q84.5 50 100 50 Q115.5 50 115.5 66 Q115.5 82 108 89 Q104 92.5 100 92.5 Q96 92.5 92 89 Q84.5 82 84.5 66Z" fill="${C.skin}" stroke="${L}" stroke-width="1"/>`,
+    // ombre douce côté gauche
+    `<path d="M86 66 Q86 80 92 88 Q95 91 99 92 Q92 84 91 70 Q91 58 97 52 Q86 55 86 66Z" fill="${C.skinShade}" opacity=".45"/>`,
+  );
+  // Sourcils
+  const brow = r === 'K' ? '#7a7a7a' : sc.hair;
+  p.push(
+    `<path d="M89 62.5 Q93.5 59.5 98 62" fill="none" stroke="${brow}" stroke-width="1.7" stroke-linecap="round"/>`,
+    `<path d="M102 62 Q106.5 59.5 111 62.5" fill="none" stroke="${brow}" stroke-width="1.7" stroke-linecap="round"/>`,
+  );
+  // Yeux en amande
+  for (const x of [94, 106]) {
+    p.push(
+      `<path d="M${x - 4.6} 67 Q${x} 63.4 ${x + 4.6} 67 Q${x} 69.6 ${x - 4.6} 67Z" fill="${C.white}" stroke="${L}" stroke-width=".8"/>`,
+      `<circle cx="${x}" cy="66.8" r="1.9" fill="#3b5a7a"/><circle cx="${x}" cy="66.8" r=".9" fill="${L}"/>`,
+      `<circle cx="${x + 0.6}" cy="66.2" r=".45" fill="#fff"/>`,
+      `<path d="M${x - 4.6} 67 Q${x} 63.4 ${x + 4.6} 67" fill="none" stroke="${L}" stroke-width="1.2"/>`,
+    );
+  }
+  // Nez
+  p.push(
+    `<path d="M100.5 67 Q99.6 73 98 76.6 Q99.6 78 101 77.6 Q102.4 77.8 103 76.8" fill="none" stroke="${L}" stroke-width=".9" stroke-linecap="round"/>`,
+    `<path d="M101.5 68 Q102.4 73 102.8 76" fill="none" stroke="${C.skinShade}" stroke-width="1.4" opacity=".7"/>`,
+  );
+  // Joues
+  p.push(`<ellipse cx="90.5" cy="76" rx="3.6" ry="2.4" fill="#ee9c94" opacity=".45"/><ellipse cx="109.5" cy="76" rx="3.6" ry="2.4" fill="#ee9c94" opacity=".45"/>`);
+  // Bouche
+  p.push(
+    `<path d="M95.2 82.4 Q97.6 81 100 82 Q102.4 81 104.8 82.4 Q100 84.2 95.2 82.4Z" fill="${C.lip}"/>`,
+    `<path d="M96 82.6 Q100 86.6 104 82.6 Q100 84.4 96 82.6Z" fill="#d24c55"/>`,
+  );
+  return p.join('');
 }
 
 /** Demi-figure (moitié haute du cadre). Le cadre va de y=28 à y=142. */
 function halfFigure(r: Rank, s: Suit, ink: string) {
   const sc = scheme(r, s);
-  const L = C.line;
-  const parts: string[] = [];
-  // Attributs derrière le corps
+  const p: string[] = [];
+
+  // ---- Arrière-plan : attributs
   if (r === 'K') {
-    parts.push(
-      `<rect x="57" y="34" width="6" height="104" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
-      `<path d="M57 34 L60 26 L63 34Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
+    p.push(
+      `<path d="M55 140 L55 40 L58 30 L61 40 L61 140Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
+      `<line x1="58" y1="40" x2="58" y2="138" stroke="#9aa6b0" stroke-width="1"/>`,
     );
   }
   if (r === 'J') {
-    parts.push(
-      `<rect x="140" y="30" width="4" height="110" fill="#7a4a22" stroke="${L}" stroke-width=".8"/>`,
-      `<path d="M142 26 L148 36 L142 40Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
-      `<path d="M144 42 Q160 46 158 62 Q150 56 144 58Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
-      `<path d="M140 44 Q130 48 132 58 Q136 54 140 55Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
+    p.push(
+      `<rect x="141" y="34" width="4.4" height="108" fill="#8a5a2b" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M143.2 22 L148.5 34 L143.2 38 L137.9 34Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
+      `<path d="M145.4 40 Q162 42 160 60 Q153 53 145.4 55Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
+      `<path d="M141 41 Q131 45 133 55 Q136 51 141 52Z" fill="${C.steel}" stroke="${L}" stroke-width="1"/>`,
     );
   }
   if (r === 'Q') {
     // voile
-    parts.push(`<path d="M80 60 Q76 84 70 106 L130 106 Q124 84 120 60 Q100 50 80 60Z" fill="${sc.trim}" stroke="${L}" stroke-width="1"/>`);
+    p.push(`<path d="M84 52 Q72 76 68 104 L132 104 Q128 76 116 52 Q100 42 84 52Z" fill="${sc.trim}" stroke="${L}" stroke-width="1"/>`);
+    p.push(`<path d="M86 56 Q78 78 75 102 M114 56 Q122 78 125 102" fill="none" stroke="${C.white}" stroke-width="1" opacity=".55"/>`);
   }
-  // Corps
-  parts.push(
-    `<path d="M44 142 L44 124 Q48 104 74 98 L126 98 Q152 104 156 124 L156 142Z" fill="${sc.robe}" stroke="${L}" stroke-width="1.2"/>`,
-    `<path d="M50 126 Q54 108 74 103" fill="none" stroke="${sc.trim}" stroke-width="4"/>`,
-    `<path d="M150 126 Q146 108 126 103" fill="none" stroke="${sc.trim}" stroke-width="4"/>`,
-    `<rect x="85" y="100" width="30" height="42" fill="${sc.panel}" stroke="${L}" stroke-width="1"/>`,
-  );
-  // Motif du plastron
-  for (const [x, y] of [[100, 110], [92, 124], [108, 124], [100, 137]] as const) {
-    parts.push(`<path d="M${x} ${y - 5} L${x + 5} ${y} L${x} ${y + 5} L${x - 5} ${y}Z" fill="${sc.robe}"/>`);
+  if (r === 'J' || r === 'Q') {
+    // cheveux longs derrière les épaules
+    p.push(`<path d="M84 60 Q78 80 82 98 L92 96 Q86 80 90 64Z M116 60 Q122 80 118 98 L108 96 Q114 80 110 64Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`);
   }
-  parts.push(`<line x1="100" y1="100" x2="100" y2="142" stroke="${L}" stroke-width=".8"/>`);
-  // Cou + fraise
-  parts.push(`<rect x="94" y="84" width="12" height="12" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`);
-  for (let x = 76; x <= 124; x += 6) parts.push(`<circle cx="${x}" cy="98" r="4.4" fill="${C.white}" stroke="${L}" stroke-width=".8"/>`);
-  // Cheveux arrière (dame : longs)
-  if (r === 'Q') parts.push(`<path d="M84 62 Q80 84 86 94 L114 94 Q120 84 116 62Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`);
-  // Tête
-  parts.push(`<ellipse cx="100" cy="72" rx="14" ry="16" fill="${C.skin}" stroke="${L}" stroke-width="1"/>`);
-  // Visage
-  parts.push(
-    `<path d="M92 66 Q95 64 98 66 M102 66 Q105 64 108 66" fill="none" stroke="${L}" stroke-width="1"/>`,
-    `<circle cx="95" cy="69.5" r="1.5" fill="${L}"/><circle cx="105" cy="69.5" r="1.5" fill="${L}"/>`,
-    `<path d="M100 70 L98 78 L101.5 78" fill="none" stroke="${L}" stroke-width=".9"/>`,
-    `<circle cx="92" cy="77" r="2.6" fill="#f0a8a0" opacity=".7"/><circle cx="108" cy="77" r="2.6" fill="#f0a8a0" opacity=".7"/>`,
+
+  // ---- Corps
+  p.push(
+    `<path d="M40 142 L40 124 Q43 103 70 96 L130 96 Q157 103 160 124 L160 142Z" fill="${sc.robe}" stroke="${L}" stroke-width="1.2"/>`,
+    // plis
+    `<path d="M52 142 Q54 120 66 104 M148 142 Q146 120 134 104" fill="none" stroke="${sc.robeDark}" stroke-width="2.2" opacity=".7"/>`,
+    // galons des manches
+    `<path d="M44 128 Q48 110 66 101" fill="none" stroke="${sc.trim}" stroke-width="5"/>`,
+    `<path d="M156 128 Q152 110 134 101" fill="none" stroke="${sc.trim}" stroke-width="5"/>`,
+    `<path d="M44 128 Q48 110 66 101 M156 128 Q152 110 134 101" fill="none" stroke="${L}" stroke-width=".6" stroke-dasharray="1.5 2.5"/>`,
+    // plastron
+    `<path d="M84 99 L116 99 L113 142 L87 142Z" fill="${sc.panel}" stroke="${L}" stroke-width="1"/>`,
   );
+  for (let y = 108; y < 142; y += 11) {
+    p.push(`<path d="M100 ${y - 5} L105 ${y} L100 ${y + 5} L95 ${y}Z" fill="${sc.robe}" stroke="${L}" stroke-width=".5"/>`);
+    p.push(`<circle cx="90" cy="${y + 4}" r="1.4" fill="${sc.robe}"/><circle cx="110" cy="${y + 4}" r="1.4" fill="${sc.robe}"/>`);
+  }
+  // Cou
+  p.push(`<path d="M94 86 L94 98 L106 98 L106 86Z" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`);
+  p.push(`<path d="M94 90 Q100 93 106 90 L106 86 L94 86Z" fill="${C.skinShade}" opacity=".5"/>`);
+  // Col : hermine (roi), perles (dame), fraise (valet)
   if (r === 'K') {
-    parts.push(
-      `<path d="M86 70 Q86 92 100 96 Q114 92 114 70 Q112 82 106 84 Q100 80 94 84 Q88 82 86 70Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`,
-      `<path d="M95 83 Q100 81 105 83" fill="none" stroke="${L}" stroke-width="1"/>`,
-      `<path d="M86 60 Q84 70 86 74 M114 60 Q116 70 114 74" fill="none" stroke="${sc.hair}" stroke-width="5"/>`,
-    );
+    p.push(`<path d="M68 99 Q100 112 132 99 L130 92 Q100 104 70 92Z" fill="${C.white}" stroke="${L}" stroke-width=".9"/>`);
+    for (let k = 0; k < 7; k++) {
+      const x = 76 + k * 8;
+      const y = 99 + Math.sin((k / 6) * Math.PI) * 5;
+      p.push(`<path d="M${x} ${y - 2} L${x + 1.2} ${y + 1.5} L${x - 1.2} ${y + 1.5}Z" fill="${L}"/>`);
+    }
+  } else if (r === 'Q') {
+    p.push(`<path d="M78 98 Q100 108 122 98" fill="none" stroke="${sc.trim}" stroke-width="4"/>`);
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8;
+      const x = 86 + t * 28;
+      const y = 97 + Math.sin(t * Math.PI) * 6;
+      p.push(`<circle cx="${x}" cy="${y}" r="1.9" fill="${C.white}" stroke="${L}" stroke-width=".5"/>`);
+    }
+    p.push(`<path d="M100 103 L103 107 L100 111 L97 107Z" fill="${C.red}" stroke="${L}" stroke-width=".6"/>`);
   } else {
-    parts.push(`<path d="M95 83 Q100 86 105 83" fill="none" stroke="${C.red}" stroke-width="1.6" stroke-linecap="round"/>`);
+    for (let x = 78; x <= 122; x += 5.5) p.push(`<circle cx="${x}" cy="97" r="4" fill="${C.white}" stroke="${L}" stroke-width=".7"/>`);
   }
-  if (r === 'J') {
-    parts.push(
-      `<path d="M86 66 Q86 56 100 55 Q114 56 114 66 Q108 60 100 60 Q92 60 86 66Z" fill="${sc.hair}"/>`,
-      `<path d="M95 80 Q100 78 105 80" fill="none" stroke="${sc.hair}" stroke-width="2"/>`,
-    );
-  }
-  // Coiffes
+
+  // ---- Tête
+  p.push(face(r, sc));
   if (r === 'K') {
-    parts.push(
-      `<path d="M84 58 L84 42 L91 51 L95.5 37 L100 49 L104.5 37 L109 51 L116 42 L116 58Z" fill="${C.gold}" stroke="${L}" stroke-width="1"/>`,
-      `<rect x="83" y="54" width="34" height="6" fill="${C.red}" stroke="${L}" stroke-width=".8"/>`,
-      `<circle cx="95.5" cy="37" r="2" fill="${C.red}"/><circle cx="104.5" cy="37" r="2" fill="${C.red}"/><circle cx="100" cy="57" r="1.8" fill="${C.gold}"/>`,
+    // cheveux, barbe et moustache
+    p.push(
+      `<path d="M84.5 60 Q82 70 84 78 Q80 70 81 60 Q82 52 88 50Z M115.5 60 Q118 70 116 78 Q120 70 119 60 Q118 52 112 50Z" fill="${sc.hair}" stroke="${L}" stroke-width=".7"/>`,
+      `<path d="M85 74 Q85 92 92 98 Q96 103 100 103 Q104 103 108 98 Q115 92 115 74 Q112 84 106 86 Q103 84.5 100 85 Q97 84.5 94 86 Q88 84 85 74Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M90 90 Q93 95 96 92 M99 95 Q100 99 101 95 M104 92 Q107 95 110 90" fill="none" stroke="${L}" stroke-width=".6" opacity=".7"/>`,
+      `<path d="M90.5 81.4 Q95 78.4 100 80.6 Q105 78.4 109.5 81.4 Q106 82.6 100 81.8 Q94 82.6 90.5 81.4Z" fill="${sc.hair}" stroke="${L}" stroke-width=".6"/>`,
+      `<path d="M96 83.2 Q100 84.6 104 83.2" fill="none" stroke="${C.lip}" stroke-width="1.4" stroke-linecap="round"/>`,
     );
   } else if (r === 'Q') {
-    parts.push(
-      `<path d="M87 58 L87 49 L93 54 L100 44 L107 54 L113 49 L113 58Z" fill="${C.gold}" stroke="${L}" stroke-width="1"/>`,
-      `<circle cx="100" cy="44" r="2.2" fill="${C.red}"/><rect x="86" y="56" width="28" height="4" fill="${sc.panel}" stroke="${L}" stroke-width=".7"/>`,
+    p.push(
+      `<path d="M84.5 66 Q84 49 100 48 Q116 49 115.5 66 Q113 57 106 54 Q102 56 100 53 Q98 56 94 54 Q87 57 84.5 66Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`,
+      `<circle cx="84.6" cy="76" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".5"/><circle cx="115.4" cy="76" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".5"/>`,
     );
   } else {
-    parts.push(
-      `<path d="M80 58 Q82 44 100 42 Q118 44 120 58 Q100 52 80 58Z" fill="${sc.robe}" stroke="${L}" stroke-width="1"/>`,
-      `<ellipse cx="100" cy="58" rx="21" ry="4" fill="${sc.trim}" stroke="${L}" stroke-width=".8"/>`,
-      `<path d="M112 46 Q126 30 136 34 Q124 38 116 50Z" fill="${C.gold}" stroke="${L}" stroke-width=".8"/>`,
+    p.push(
+      `<path d="M84.5 64 Q83 52 92 50 Q100 47 108 50 Q117 52 115.5 64 Q112 58 106 57 Q100 59 94 57 Q88 58 84.5 64Z" fill="${sc.hair}" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M93 80.6 Q96.5 79 100 80.4 Q103.5 79 107 80.6" fill="none" stroke="${sc.hair}" stroke-width="1.6" stroke-linecap="round"/>`,
     );
   }
-  // Mains / attributs devant
+
+  // ---- Coiffes
   if (r === 'K') {
-    parts.push(
-      `<rect x="49" y="102" width="22" height="5" rx="2" fill="${C.gold}" stroke="${L}" stroke-width=".8"/>`,
-      `<rect x="57" y="107" width="6" height="12" fill="#7a4a22" stroke="${L}" stroke-width=".8"/>`,
-      `<circle cx="60" cy="122" r="5.5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`,
+    p.push(
+      `<path d="M82 52 L80 33 L88 42 L94 27 L100 39 L106 27 L112 42 L120 33 L118 52Z" fill="${C.gold}" stroke="${L}" stroke-width="1"/>`,
+      `<path d="M83 49 L117 49" stroke="${C.goldDark}" stroke-width="1"/>`,
+      `<rect x="81" y="49" width="38" height="7" rx="1.5" fill="${C.gold}" stroke="${L}" stroke-width=".9"/>`,
+      `<circle cx="90" cy="52.5" r="1.9" fill="${C.red}"/><rect x="98" y="50.5" width="4" height="4" fill="${sc.trim === C.gold ? C.blue : sc.trim}" transform="rotate(45 100 52.5)"/><circle cx="110" cy="52.5" r="1.9" fill="${C.red}"/>`,
+      `<circle cx="80" cy="33" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="94" cy="27" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="106" cy="27" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/><circle cx="120" cy="33" r="1.8" fill="${C.gold}" stroke="${L}" stroke-width=".6"/>`,
+      `<path d="M88 45 L100 41 L112 45" fill="none" stroke="${C.red}" stroke-width="1.4"/>`,
+    );
+  } else if (r === 'Q') {
+    p.push(
+      `<path d="M86 52 L85 41 Q89.5 46 93 39 Q96.5 45 100 35 Q103.5 45 107 39 Q110.5 46 115 41 L114 52Z" fill="${C.gold}" stroke="${L}" stroke-width="1"/>`,
+      `<rect x="85" y="49.5" width="30" height="4.5" rx="1.5" fill="${C.gold}" stroke="${L}" stroke-width=".8"/>`,
+      `<circle cx="100" cy="35" r="2.2" fill="${C.white}" stroke="${L}" stroke-width=".5"/><circle cx="93" cy="39" r="1.6" fill="${C.white}" stroke="${L}" stroke-width=".5"/><circle cx="107" cy="39" r="1.6" fill="${C.white}" stroke="${L}" stroke-width=".5"/>`,
+      `<circle cx="100" cy="51.7" r="1.6" fill="${C.red}"/>`,
+    );
+  } else {
+    p.push(
+      `<path d="M112 46 Q128 26 140 30 Q130 33 124 40 Q132 36 138 38 Q126 42 116 50Z" fill="${C.white}" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M78 56 Q78 38 100 36 Q122 38 122 56 Q100 50 78 56Z" fill="${sc.robe}" stroke="${L}" stroke-width="1"/>`,
+      `<path d="M76 57 Q100 49 124 57 Q124 61 120 61 Q100 55 80 61 Q76 61 76 57Z" fill="${sc.trim}" stroke="${L}" stroke-width=".9"/>`,
+      `<circle cx="113" cy="49" r="2.2" fill="${C.gold}" stroke="${L}" stroke-width=".5"/>`,
+    );
+  }
+
+  // ---- Mains et objets tenus
+  if (r === 'K') {
+    p.push(
+      `<path d="M47 103 L69 103 L69 108 L47 108Z" fill="${C.gold}" stroke="${L}" stroke-width=".8"/>`,
+      `<rect x="55" y="108" width="6" height="12" fill="#7a4a22" stroke="${L}" stroke-width=".8"/>`,
+      `<ellipse cx="58" cy="123" rx="6" ry="5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M53 121 L63 121 M53 124 L63 124" stroke="${L}" stroke-width=".5" opacity=".6"/>`,
     );
   }
   if (r === 'Q') {
-    parts.push(
-      `<path d="M136 138 Q134 104 137 76" fill="none" stroke="${C.green}" stroke-width="2.4"/>`,
-      `<path d="M137 96 Q146 90 148 82 Q140 86 137 92Z" fill="${C.green}"/>`,
-      `<path d="M129 72 Q130 60 137 56 Q144 60 145 72 Q141 68 137 74 Q133 68 129 72Z" fill="${C.red}" stroke="${L}" stroke-width=".8"/>`,
-      `<circle cx="136" cy="112" r="5.5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`,
+    p.push(
+      `<path d="M137 140 Q135 104 138 72" fill="none" stroke="${C.green}" stroke-width="2.4"/>`,
+      `<path d="M138 98 Q148 92 150 82 Q141 86 138 93Z M137 112 Q128 108 126 100 Q134 102 137 108Z" fill="${C.green}" stroke="${L}" stroke-width=".5"/>`,
+      `<circle cx="138" cy="66" r="7.5" fill="${C.red}" stroke="${L}" stroke-width=".8"/>`,
+      `<path d="M138 60 Q133 63 134 67 Q138 64 142 67 Q143 63 138 60Z M134 68 Q138 73 142 68" fill="none" stroke="${C.redDark}" stroke-width=".9"/>`,
+      `<ellipse cx="137" cy="116" rx="6" ry="5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`,
     );
   }
-  if (r === 'J') parts.push(`<circle cx="142" cy="116" r="5.5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`);
+  if (r === 'J') p.push(`<ellipse cx="143" cy="118" rx="6" ry="5" fill="${C.skin}" stroke="${L}" stroke-width=".8"/>`);
+
   // Enseigne dans le cadre
-  const px = r === 'K' ? 145 : 55;
-  parts.push(pip(s, px, 44, 18, ink));
-  return parts.join('');
+  p.push(pip(s, r === 'K' ? 146 : 54, 42, 17, ink));
+  return p.join('');
 }
 
 function court(r: Rank, s: Suit, ink: string) {

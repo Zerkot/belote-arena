@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import {
   Action, BotLevel, GameMode, GameOverInfo, GameState, GameUpdate, IllegalAction, Rating, RatingChange, RoomKind, RoomMeta,
-  SeatPlayer, actorToPlay, advance, applyAction, botAction, createGame, previewDeltas, viewFor, winProbability,
+  SeatPlayer, actorToPlay, advance, dealDuration, applyAction, botAction, createGame, previewDeltas, viewFor, winProbability,
 } from '@belote/engine';
 import type { Store } from './store.js';
 
@@ -24,11 +24,13 @@ export interface RoomSeat {
 const cryptoRng = () => crypto.randomInt(0, 2 ** 47) / 2 ** 47;
 
 export const TIMINGS = {
-  trickEnd: 1100,
-  handEnd: 4200,
-  allPassed: 1800,
-  botMin: 550,
-  botMax: 1150,
+  trickEnd: 1700,
+  handEnd: 5200,
+  allPassed: 2200,
+  botMin: 1000,
+  botMax: 1800,
+  /** Multiplicateur de la durée d'animation de la distribution (0 en test). */
+  deal: 1,
   afkDelay: 700,
   grace: 400,
 };
@@ -41,6 +43,7 @@ export class GameRoom {
   finished = false;
   private timer: NodeJS.Timeout | null = null;
   private previews: { win: number; loss: number }[][] | null = null;
+  private dealShown = 0;
 
   constructor(
     private io: Server,
@@ -92,6 +95,13 @@ export class GameRoom {
         advance(this.state, cryptoRng);
         this.step();
       }, delay);
+      this.broadcast();
+      return;
+    }
+    // Nouvelle distribution : on laisse le temps aux clients de l'animer
+    if (st.deal.seq !== this.dealShown) {
+      this.dealShown = st.deal.seq;
+      this.timer = setTimeout(() => this.step(), dealDuration(st.deal) * this.timings.deal);
       this.broadcast();
       return;
     }

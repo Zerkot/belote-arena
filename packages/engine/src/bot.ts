@@ -2,6 +2,7 @@
 // L'IA n'utilise QUE la vue joueur (aucune triche possible).
 
 import { Card, Rank, Suit, SUITS, Trump, cardPoints, cardStrength, fullDeck, isSuit, rankOf, suitOf } from './cards.js';
+import { findDeclarations } from './declarations.js';
 import { Action, CAPOT_VALUE, PlayerView, Seat, TrickCard, beats, partnerOf, teamOf, trickWinnerIndex } from './game.js';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
@@ -117,9 +118,11 @@ export function coincheEstimate(hand: Card[], trump: Trump): number {
 export const COINCHE_CALIB: Record<'suit' | 'TA' | 'SA', [number, number]> = { suit: [54, 0.8], TA: [65, 0.46], SA: [65, 0.45] };
 export const BID_MARGIN: Record<BotLevel, number> = { easy: 8, normal: 14, hard: 12 };
 
-function expectedAttack(hand: Card[], trump: Trump): number {
+function expectedAttack(hand: Card[], trump: Trump, withAnnonces = true): number {
   const [base, slope] = COINCHE_CALIB[isSuit(trump) ? 'suit' : trump];
-  return base + slope * coincheEstimate(hand, trump);
+  // Les annonces comptent pour le contrat (on en garde une part : l'adversaire peut avoir mieux)
+  const annonces = withAnnonces ? findDeclarations(hand, 0).reduce((t, d) => t + d.value, 0) : 0;
+  return base + slope * coincheEstimate(hand, trump) + annonces * 0.75;
 }
 
 const TRUMP_CHOICES: readonly Trump[] = ['S', 'H', 'D', 'C', 'TA', 'SA'];
@@ -168,7 +171,8 @@ function botAuction(view: PlayerView, seat: Seat, level: BotLevel, rand: () => n
   bestPts += noise - BID_MARGIN[level];
   // Un adversaire a déjà annoncé : on ne surenchérit qu'avec une vraie marge
   if (c) bestPts -= 6;
-  const want = bestPts >= 175 && level !== 'easy' ? CAPOT_VALUE : Math.floor(bestPts / 10) * 10;
+  const capot = expectedAttack(hand, best, false) >= 200 && level !== 'easy';
+  const want = capot ? CAPOT_VALUE : Math.floor(bestPts / 10) * 10;
   const value = opts.values.filter((v) => v <= want).pop();
   if (value !== undefined && value >= 80) return { type: 'contract', value, trump: best };
   return pass;

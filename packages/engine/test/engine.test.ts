@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Card, GameState, advance, applyAction, botAction, cardPoints, createGame, fullDeck, legalCards,
-  scoreHand, seededRng, teamOf, viewFor, actorToPlay, IllegalAction, Trump, auctionOptions,
+  scoreHand, seededRng, teamOf, viewFor, actorToPlay, IllegalAction, Trump, auctionOptions, findDeclarations, winningDeclTeam, Declaration,
 } from '../src/index.js';
 
 describe('cartes', () => {
@@ -282,6 +282,8 @@ describe('coinche : score', () => {
       applyAction(g, 2, coinche === 2 ? { type: 'surcoinche' } : { type: 'pass' });
     } else for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
     g.beloteSeat = null;
+    g.declarations = [];
+    g.declTeam = null;
     return g;
   }
   function fake(g: GameState, attackPts: number, attackTricks = 4) {
@@ -367,5 +369,67 @@ describe('coinche : parties complètes entre bots', () => {
       expect(g.phase).toBe('gameOver');
     }
     expect(made / played).toBeGreaterThan(0.6);
+  });
+});
+
+describe('coinche : annonces', () => {
+  it('trouve tierce, cinquante, cent et carrés', () => {
+    const d = findDeclarations(['7H', '8H', '9H', 'JS', 'JH', 'JD', 'JC', 'AS'], 0);
+    expect(d.map((x) => `${x.kind}:${x.value}`).sort()).toEqual(['carre:200', 'tierce:20']);
+    const c = findDeclarations(['9S', 'TS', 'JS', 'QS', 'KS', '7D', '8C', 'AH'], 1);
+    expect(c).toHaveLength(1);
+    expect(c[0]!.kind).toBe('cent');
+    expect(c[0]!.top).toBe('K');
+    expect(findDeclarations(['7S', '8S', '7D', '8D', '7C', '8C', '7H', '8H'], 0)).toHaveLength(0);
+    expect(findDeclarations(['TS', 'JS', 'QS', 'KS', '7D', '8C', 'AH', '9H'], 0)[0]!.value).toBe(50);
+  });
+  it("seule l'équipe la mieux annoncée marque ; à égalité, la suite à l'atout gagne", () => {
+    const t = (seat: number, top: 'K' | 'A', suit: 'H' | 'S'): Declaration => ({ seat, kind: 'tierce', value: 20, cards: [], top, suit });
+    expect(winningDeclTeam([t(0, 'K', 'S'), t(1, 'A', 'S')], 'H', 0)).toBe(1);
+    expect(winningDeclTeam([t(0, 'A', 'S'), t(1, 'A', 'H')], 'H', 0)).toBe(1);
+    expect(winningDeclTeam([t(1, 'A', 'S'), t(2, 'A', 'S')], 'H', 2)).toBe(0);
+    expect(winningDeclTeam([], 'H', 0)).toBeNull();
+  });
+  it('les annonces comptent pour faire le contrat et sont ajoutées au score', () => {
+    const g = coincheGame(9);
+    applyAction(g, 0, { type: 'contract', value: 100, trump: 'H' });
+    for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
+    g.beloteSeat = null;
+    g.declarations = [{ seat: 2, kind: 'cinquante', value: 50, cards: [], top: 'A', suit: 'S' }];
+    g.declTeam = 0;
+    g.tricks = [];
+    for (let i = 0; i < 8; i++) g.tricks.push({ leader: 0, cards: [], winner: i < 4 ? 0 : 1, points: 0 });
+    g.tricks[0]!.points = 70; // 70 + 50 d'annonce = 120 ≥ 100 et > 92
+    g.tricks[7]!.points = 92;
+    scoreHand(g);
+    expect(g.lastResult!.outcome).toBe('made');
+    expect(g.lastResult!.scored).toEqual([220, 92]);
+    expect(g.lastResult!.annonces).toEqual([50, 0]);
+  });
+  it("l'annonce est révélée quand le joueur pose sa première carte", () => {
+    for (let seed = 1; seed < 400; seed++) {
+      const g = coincheGame(seed, 3);
+      applyAction(g, 0, { type: 'contract', value: 80, trump: 'H' });
+      for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
+      const d = g.declarations.find((x) => x.seat === 1);
+      if (!d) continue;
+      expect(viewFor(g, 2).declarations.some((x) => x.seat === 1)).toBe(false);
+      applyAction(g, 0, { type: 'play', card: viewFor(g, 0).legal[0]! });
+      applyAction(g, 1, { type: 'play', card: viewFor(g, 1).legal[0]! });
+      expect(viewFor(g, 2).declarations.some((x) => x.seat === 1)).toBe(true);
+      expect(g.lastCall!.seat === 1 || g.lastCall!.word.includes('elote')).toBe(true);
+      return;
+    }
+    throw new Error('aucune annonce trouvée');
+  });
+  it('distribution 3-2-3, 3-3-2 ou 2-3-3 : 12 paquets', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 30; seed++) {
+      const g = coincheGame(seed);
+      expect(g.deal.packets).toHaveLength(12);
+      expect(g.deal.packets.reduce((t, p) => t + p.n, 0)).toBe(32);
+      seen.add(g.deal.pattern.join('-'));
+    }
+    expect(seen.size).toBe(3);
   });
 });
