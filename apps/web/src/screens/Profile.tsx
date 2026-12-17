@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_RATING, MODES, MODE_IDS, ModeId, ProfileResponse, UserStats, modeLabel } from '@belote/engine';
 import { api } from '../api';
+import { net } from '../net';
 import { DEMO, go, useApp } from '../state';
 import { loadPractice } from '../game/practice';
 import { RatingChart } from '../ui/RatingChart';
@@ -44,6 +45,7 @@ export function Profile() {
                   <h1>{data.user.username}</h1>
                   <p className="muted">Membre depuis {new Date(data.user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</p>
                 </div>
+                {!own && !data.user.isGuest && session && !session.user.isGuest && <FriendButton id={data.user.id} username={data.user.username} />}
               </div>
               <div className="rating-cards">
                 {MODE_IDS.map((m) => {
@@ -160,5 +162,22 @@ function StatsGrid({ stats, games, wins, label }: { stats: UserStats; games: num
         </div>
       ))}
     </div>
+  );
+}
+
+function FriendButton({ id, username }: { id: number; username: string }) {
+  const friends = useApp((s) => s.friends);
+  if (friends?.friends.some((f) => f.id === id)) return <span className="muted">Ami</span>;
+  if (friends?.outgoing.some((f) => f.id === id)) return <span className="muted">Demande envoyée</span>;
+  if (friends?.incoming.some((f) => f.id === id))
+    return (
+      <button className="btn gold" onClick={() => net.acceptFriend(id)}>
+        Accepter sa demande
+      </button>
+    );
+  return (
+    <button className="btn gold" onClick={() => net.addFriend(username)}>
+      Ajouter en ami
+    </button>
   );
 }

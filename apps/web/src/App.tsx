@@ -9,6 +9,7 @@ import { exitGame, replay } from './launch';
 import { Home } from './screens/Home';
 import { Leaderboard } from './screens/Leaderboard';
 import { Profile } from './screens/Profile';
+import { Friends, InviteBanner } from './screens/Friends';
 import { AuthDialog } from './screens/AuthDialog';
 import { PrivateLobbyDialog, QueueOverlay } from './screens/Overlays';
 import { GearIcon, SettingsDialog } from './screens/Settings';
@@ -21,6 +22,7 @@ export function App() {
   const settingsOpen = useApp((s) => s.settingsOpen);
   const settings = settingsOpen && <SettingsDialog onClose={() => store.set({ settingsOpen: false })} />;
   const toast = useApp((s) => s.toast);
+  const pendingFriends = useApp((s) => s.friends?.incoming.length ?? 0);
   const token = session?.token;
 
   useEffect(() => {
@@ -65,6 +67,13 @@ export function App() {
               <span>Classement</span>
             </button>
           )}
+          {!DEMO && (
+            <button className={screen === 'friends' ? 'on' : ''} onClick={() => go('friends')}>
+              <NavIcon k="friends" />
+              <span>Amis</span>
+              {pendingFriends > 0 && <b className="nav-badge" aria-label={`${pendingFriends} demande(s)`}>{pendingFriends}</b>}
+            </button>
+          )}
           <button className={screen === 'profile' ? 'on' : ''} onClick={() => go('profile')}>
             <NavIcon k="user" />
             <span>Profil</span>
@@ -107,12 +116,13 @@ export function App() {
         )}
       </nav>
       <div className="app-main">
-        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : <Home />}
+        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : <Home />}
         <footer className="foot band">
           <span>Belote Arena · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
         </footer>
       </div>
       <QueueOverlay />
+      <InviteBanner />
       <PrivateLobbyDialog />
       {authOpen && <AuthDialog />}
       {settings}
@@ -121,7 +131,16 @@ export function App() {
   );
 }
 
-function NavIcon({ k }: { k: 'play' | 'trophy' | 'user' }) {
+function NavIcon({ k }: { k: 'play' | 'trophy' | 'user' | 'friends' }) {
+  if (k === 'friends')
+    return (
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="9" cy="8" r="3.6" fill="currentColor" />
+        <path d="M2 20a7 7 0 0114 0z" fill="currentColor" />
+        <circle cx="17" cy="9" r="2.8" fill="currentColor" opacity=".6" />
+        <path d="M15.5 14.2A5.8 5.8 0 0122.5 20H17.6" fill="currentColor" opacity=".6" />
+      </svg>
+    );
   if (k === 'play')
     return (
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MODES, modeLabel } from '@belote/engine';
 import { net } from '../net';
 import { useApp } from '../state';
+import { Avatar } from './Friends';
 import { Dialog } from '../ui/Dialog';
 
 /** Recherche d'adversaires en cours. */
@@ -117,6 +118,7 @@ export function PrivateLobbyDialog() {
         </div>
       </div>
       <p className="muted small">{MODES[lobby.mode].description} · les places vides seront prises par l'IA.</p>
+      <LobbyInvites />
       <div className="row end">
         <button className="btn ghost" onClick={() => net.leavePrivate()}>
           Quitter
@@ -128,5 +130,40 @@ export function PrivateLobbyDialog() {
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Dans la table privée : inviter ses amis connectés en un clic. */
+function LobbyInvites() {
+  const friends = useApp((s) => s.friends);
+  const lobby = useApp((s) => s.lobby);
+  const [sent, setSent] = useState<Set<number>>(new Set());
+  if (!friends || !lobby || friends.friends.length === 0) return null;
+  const seated = new Set(lobby.seats.map((s) => s?.userId).filter((x): x is number => typeof x === 'number'));
+  const list = friends.friends.filter((f) => !seated.has(f.id));
+  if (!list.length) return null;
+  return (
+    <div className="lobby-invites">
+      <h4>Inviter un ami</h4>
+      <ul className="friend-list compact">
+        {list.map((f) => (
+          <li key={f.id}>
+            <Avatar name={f.username} status={f.status} />
+            <span className="name">{f.username}</span>
+            <span className="grow" />
+            <button
+              className="btn small gold"
+              disabled={f.status !== 'online' || sent.has(f.id)}
+              onClick={() => {
+                net.inviteFriend(f.id, lobby.mode);
+                setSent((x) => new Set(x).add(f.id));
+              }}
+            >
+              {sent.has(f.id) ? 'Invité' : f.status === 'online' ? 'Inviter' : f.status === 'playing' ? 'En partie' : 'Hors ligne'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -256,4 +256,63 @@ export class Store {
     });
     return { user: toPublicUser(u), ratings: this.ratings(u.id), stats: this.stats(u.id), history, recent };
   }
+
+  // ---------------- Amis
+  // Une demande A → B est une ligne (A, B, pending). Acceptée, elle devient (A, B) et (B, A) en « accepted ».
+
+  static readonly MAX_FRIENDS = 200;
+
+  friendIds(uid: number): number[] {
+    return (this.db.prepare("SELECT friend_id FROM friendships WHERE user_id = ? AND status = 'accepted'").all(uid) as { friend_id: number }[]).map((r) => r.friend_id);
+  }
+
+  areFriends(a: number, b: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'accepted'").get(a, b);
+  }
+
+  friendLists(uid: number) {
+    const q = (sql: string) => this.db.prepare(sql).all(uid) as { id: number; username: string }[];
+    return {
+      friends: q("SELECT u.id, u.username FROM friendships f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND f.status = 'accepted' ORDER BY u.username"),
+      incoming: q("SELECT u.id, u.username FROM friendships f JOIN users u ON u.id = f.user_id WHERE f.friend_id = ? AND f.status = 'pending' ORDER BY f.created_at DESC"),
+      outgoing: q("SELECT u.id, u.username FROM friendships f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND f.status = 'pending' ORDER BY f.created_at DESC"),
+    };
+  }
+
+  /** Demande d'ami. Si l'autre m'avait déjà demandé, on devient amis directement. */
+  requestFriend(uid: number, target: number): 'sent' | 'accepted' | 'already' | 'full' {
+    if (this.areFriends(uid, target)) return 'already';
+    const reverse = this.db.prepare("SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending'").get(target, uid);
+    if (reverse) {
+      this.acceptFriend(uid, target);
+      return 'accepted';
+    }
+    if (this.db.prepare('SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ?').get(uid, target)) return 'already';
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM friendships WHERE user_id = ?').get(uid) as { n: number }).n;
+    if (n >= Store.MAX_FRIENDS) return 'full';
+    this.db.prepare("INSERT INTO friendships (user_id, friend_id, status, created_at) VALUES (?, ?, 'pending', ?)").run(uid, target, Date.now());
+    return 'sent';
+  }
+
+  /** J'accepte la demande de `from`. */
+  acceptFriend(uid: number, from: number): boolean {
+    return tx(this.db, () => {
+      const r = this.db.prepare("UPDATE friendships SET status = 'accepted' WHERE user_id = ? AND friend_id = ? AND status = 'pending'").run(from, uid);
+      if (!r.changes) return false;
+      this.db
+        .prepare("INSERT INTO friendships (user_id, friend_id, status, created_at) VALUES (?, ?, 'accepted', ?) ON CONFLICT (user_id, friend_id) DO UPDATE SET status = 'accepted'")
+        .run(uid, from, Date.now());
+      return true;
+    });
+  }
+
+  /** Retire un ami, refuse ou annule une demande. */
+  removeFriend(uid: number, other: number) {
+    this.db.prepare('DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').run(uid, other, other, uid);
+  }
+
+  bestRating(uid: number): number | null {
+    const best = this.ratings(uid).sort((a, b) => b.games - a.games)[0];
+    return best && best.games > 0 ? Math.round(best.rating) : null;
+  }
 }

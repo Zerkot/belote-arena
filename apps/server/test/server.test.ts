@@ -139,4 +139,48 @@ describe('serveur', () => {
     expect(err.message).toBe('unauthorized');
     s.close();
   });
+
+  it('amis : demande, acceptation, présence et invitation à une table privée', async () => {
+    const a = (await post('/api/auth/register', { username: 'Amie1', password: 'secret1' })).body;
+    const b = (await post('/api/auth/register', { username: 'Amie2', password: 'secret1' })).body;
+    const sa: Socket = ioc(base, { auth: { token: a.token }, transports: ['websocket'] });
+    const sb: Socket = ioc(base, { auth: { token: b.token }, transports: ['websocket'] });
+    const states = { a: null as any, b: null as any };
+    sa.on('friends:state', (s) => (states.a = s));
+    sb.on('friends:state', (s) => (states.b = s));
+    const until = async (f: () => boolean) => {
+      for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 20));
+      expect(f()).toBe(true);
+    };
+    await until(() => !!states.a && !!states.b);
+    sa.emit('friends:request', { username: 'amie2' });
+    await until(() => states.b.incoming.some((x: any) => x.username === 'Amie1'));
+    expect(states.a.outgoing[0].username).toBe('Amie2');
+    sb.emit('friends:accept', { userId: a.user.id });
+    await until(() => states.a.friends.length === 1 && states.b.friends.length === 1);
+    expect(states.a.friends[0]).toMatchObject({ username: 'Amie2', status: 'online' });
+    // invitation : A crée la table et B la reçoit
+    const invite = new Promise<any>((r) => sb.on('friends:invite', r));
+    const lobbyA = new Promise<any>((r) => sa.on('private:lobby', r));
+    sa.emit('friends:invite', { userId: b.user.id, mode: 'coinche-rapide' });
+    const inv = await invite;
+    expect(inv).toMatchObject({ from: 'Amie1', mode: 'coinche-rapide' });
+    expect((await lobbyA).code).toBe(inv.code);
+    const lobbyB = new Promise<any>((r) => sb.on('private:lobby', r));
+    sb.emit('private:join', { code: inv.code });
+    const l = await lobbyB;
+    expect(l.seats.filter((x: any) => x && !x.isBot).map((x: any) => x.name).sort()).toEqual(['Amie1', 'Amie2']);
+    // retrait
+    sb.emit('friends:remove', { userId: a.user.id });
+    await until(() => states.a.friends.length === 0 && states.b.friends.length === 0);
+    // un invité ne peut pas ajouter d'amis
+    const g = (await post('/api/auth/guest', {})).body;
+    const sg: Socket = ioc(base, { auth: { token: g.token }, transports: ['websocket'] });
+    const err = new Promise<string>((r) => sg.on('error:msg', r));
+    sg.emit('friends:request', { username: 'Amie1' });
+    expect(await err).toMatch(/compte/);
+    sa.disconnect();
+    sb.disconnect();
+    sg.disconnect();
+  });
 });

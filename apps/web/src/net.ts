@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import type { GameOverInfo, GameUpdate, ModeId, OnlineStats, PrivateLobby, QueueStatus } from '@belote/engine';
+import type { FriendInvite, FriendsState, GameOverInfo, GameUpdate, ModeId, OnlineStats, PrivateLobby, QueueStatus } from '@belote/engine';
 import { refreshMe } from './api';
 import { OnlineGame } from './game/online';
 import { DEMO, SERVER_URL, go, safeStorage, saveSession, store, toast } from './state';
@@ -39,7 +39,13 @@ export function connect() {
     toast(msg);
   });
   s.on('error:msg', (msg: string) => toast(msg, 'error'));
-  s.on('match:found', () => store.set({ queue: null, lobby: null }));
+  s.on('friends:state', (f: FriendsState) => store.set({ friends: f }));
+  s.on('friends:info', (msg: string) => toast(msg));
+  s.on('friends:declined', (name: string) => toast(`${name} a décliné ton invitation`));
+  s.on('friends:invite', (inv: FriendInvite) => {
+    store.set((st) => ({ invites: [...st.invites.filter((i) => i.fromId !== inv.fromId), inv] }));
+  });
+  s.on('match:found', () => store.set({ queue: null, lobby: null, invites: [] }));
   s.on('game:update', (u: GameUpdate) => {
     const cur = store.get().game;
     if (cur instanceof OnlineGame && cur.roomId === u.meta.roomId) {
@@ -61,7 +67,7 @@ export function connect() {
 export function disconnect() {
   socket?.disconnect();
   socket = null;
-  store.set({ connected: false, queue: null, lobby: null });
+  store.set({ connected: false, queue: null, lobby: null, friends: null, invites: [] });
 }
 
 export const net = {
@@ -92,6 +98,28 @@ export const net = {
   },
   privateStart() {
     socket?.emit('private:start');
+  },
+  addFriend(username: string) {
+    if (!socket) return toast('Connecte-toi pour ajouter des amis', 'error');
+    socket.emit('friends:request', { username });
+  },
+  acceptFriend(userId: number) {
+    socket?.emit('friends:accept', { userId });
+  },
+  removeFriend(userId: number) {
+    socket?.emit('friends:remove', { userId });
+  },
+  inviteFriend(userId: number, mode: ModeId) {
+    if (!socket) return toast('Connecte-toi pour jouer avec tes amis', 'error');
+    socket.emit('friends:invite', { userId, mode });
+  },
+  acceptInvite(inv: FriendInvite) {
+    store.set((st) => ({ invites: st.invites.filter((i) => i !== inv) }));
+    socket?.emit('private:join', { code: inv.code });
+  },
+  declineInvite(inv: FriendInvite) {
+    store.set((st) => ({ invites: st.invites.filter((i) => i !== inv) }));
+    socket?.emit('friends:decline', { fromId: inv.fromId });
   },
   leavePrivate() {
     socket?.emit('private:leave');

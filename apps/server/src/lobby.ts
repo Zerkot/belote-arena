@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import {
-  GameOverInfo, MODES, ModeId, OnlineStats, PrivateLobby, QueueStatus, Rating, isModeId, isValidActionShape,
+  FriendEntry, FriendInvite, FriendsState, GameOverInfo, MODES, ModeId, OnlineStats, PrivateLobby, QueueStatus, Rating, isModeId, isValidActionShape,
 } from '@belote/engine';
 import { GameRoom, RoomSeat, TIMINGS } from './room.js';
 import type { Store, UserRow } from './store.js';
@@ -36,6 +36,8 @@ export class Lobby {
   private queues = new Map<string, QueueEntry[]>();
   private privates = new Map<string, PrivateState>();
   private userPrivate = new Map<number, string>();
+  /** Anti-spam des invitations : dernière invitation par paire « hôte:ami ». */
+  private lastInvite = new Map<string, number>();
   private tickTimer: NodeJS.Timeout;
   private statsTimer: NodeJS.Timeout;
 
@@ -64,6 +66,7 @@ export class Lobby {
     const uid = user.id;
     this.names.set(uid, user.username);
     let set = this.sockets.get(uid);
+    const firstSocket = !set;
     if (!set) this.sockets.set(uid, (set = new Set()));
     set.add(socket);
     void socket.join(`u:${uid}`);
@@ -78,6 +81,8 @@ export class Lobby {
     }
     const pcode = this.userPrivate.get(uid);
     if (pcode && this.privates.has(pcode)) socket.emit('private:lobby', this.privateView(this.privates.get(pcode)!));
+    socket.emit('friends:state', this.friendsState(uid));
+    if (firstSocket) this.notifyFriends(uid);
 
     const guard = (fn: (...args: any[]) => void) => (...args: any[]) => {
       try {
@@ -122,11 +127,21 @@ export class Lobby {
     socket.on('private:kick', guard((p: { seat: unknown }) => this.privateKick(uid, p?.seat)));
     socket.on('private:start', guard(() => this.privateStart(socket, uid)));
     socket.on('private:leave', guard(() => this.leavePrivate(uid)));
+    socket.on('friends:list', guard(() => socket.emit('friends:state', this.friendsState(uid))));
+    socket.on('friends:request', guard((p: { username: unknown }) => this.friendRequest(socket, user, p?.username)));
+    socket.on('friends:accept', guard((p: { userId: unknown }) => this.friendAccept(socket, user, p?.userId)));
+    socket.on('friends:remove', guard((p: { userId: unknown }) => this.friendRemove(uid, p?.userId)));
+    socket.on('friends:invite', guard((p: { userId: unknown; mode: unknown }) => this.friendInvite(socket, user, p?.userId, p?.mode)));
+    socket.on('friends:decline', guard((p: { fromId: unknown }) => {
+      const from = Number(p?.fromId);
+      if (Number.isInteger(from) && this.store.areFriends(uid, from)) this.emitUser(from, 'friends:declined', user.username);
+    }));
 
     socket.on('disconnect', () => {
       set!.delete(socket);
       if (set!.size > 0) return;
       this.sockets.delete(uid);
+      this.notifyFriends(uid);
       this.leaveQueues(uid, false);
       const r = this.roomOf(uid);
       r?.setConnected(uid, false);
@@ -142,6 +157,80 @@ export class Lobby {
 
   private emitUser(uid: number, ev: string, payload?: unknown) {
     this.io.to(`u:${uid}`).emit(ev, payload);
+  }
+
+  // ------------------------------------------------------------------ amis
+
+  private statusOf(uid: number): FriendEntry['status'] {
+    if (!this.sockets.has(uid)) return 'offline';
+    return this.roomOf(uid) ? 'playing' : 'online';
+  }
+
+  friendsState(uid: number): FriendsState {
+    const l = this.store.friendLists(uid);
+    const order = { online: 0, playing: 1, offline: 2 } as const;
+    const friends: FriendEntry[] = l.friends
+      .map((f) => ({ id: f.id, username: f.username, status: this.statusOf(f.id), rating: this.store.bestRating(f.id) }))
+      .sort((a, b) => order[a.status] - order[b.status] || a.username.localeCompare(b.username));
+    return { friends, incoming: l.incoming, outgoing: l.outgoing };
+  }
+
+  /** Renvoie la liste à jour à moi et à mes amis connectés (présence, demandes). */
+  private notifyFriends(uid: number, extra: number[] = []) {
+    const targets = new Set([...this.store.friendIds(uid), ...extra]);
+    for (const f of targets) if (this.sockets.has(f)) this.emitUser(f, 'friends:state', this.friendsState(f));
+    if (this.sockets.has(uid)) this.emitUser(uid, 'friends:state', this.friendsState(uid));
+  }
+
+  private friendRequest(socket: Socket, user: UserRow, nameRaw: unknown) {
+    if (user.is_guest) return socket.emit('error:msg', 'Crée un compte pour ajouter des amis');
+    const name = String(nameRaw ?? '').trim();
+    const target = name ? this.store.userByName(name) : undefined;
+    if (!target || target.is_guest) return socket.emit('error:msg', 'Joueur introuvable');
+    if (target.id === user.id) return socket.emit('error:msg', 'Tu ne peux pas t’ajouter toi-même');
+    const r = this.store.requestFriend(user.id, target.id);
+    if (r === 'full') return socket.emit('error:msg', 'Liste d’amis pleine');
+    if (r === 'already') return socket.emit('friends:info', `Déjà ami ou demande déjà envoyée à ${target.username}`);
+    socket.emit('friends:info', r === 'accepted' ? `${target.username} et toi êtes maintenant amis` : `Demande envoyée à ${target.username}`);
+    if (r === 'sent') this.emitUser(target.id, 'friends:info', `${user.username} veut t’ajouter en ami`);
+    this.notifyFriends(user.id, [target.id]);
+  }
+
+  private friendAccept(socket: Socket, user: UserRow, fromRaw: unknown) {
+    const from = Number(fromRaw);
+    if (!Number.isInteger(from) || !this.store.acceptFriend(user.id, from)) return socket.emit('error:msg', 'Demande introuvable');
+    this.emitUser(from, 'friends:info', `${user.username} a accepté ta demande d’ami`);
+    this.notifyFriends(user.id, [from]);
+  }
+
+  private friendRemove(uid: number, otherRaw: unknown) {
+    const other = Number(otherRaw);
+    if (!Number.isInteger(other)) return;
+    this.store.removeFriend(uid, other);
+    this.notifyFriends(uid, [other]);
+  }
+
+  /** Invite un ami à ma table privée (créée au besoin dans le mode choisi). */
+  private friendInvite(socket: Socket, user: UserRow, friendRaw: unknown, mode: unknown) {
+    const fid = Number(friendRaw);
+    if (!Number.isInteger(fid) || !this.store.areFriends(user.id, fid)) return socket.emit('error:msg', 'Ce joueur n’est pas dans tes amis');
+    if (!this.sockets.has(fid)) return socket.emit('error:msg', 'Ton ami n’est pas connecté');
+    if (this.roomOf(fid)) return socket.emit('error:msg', 'Ton ami est déjà en partie');
+    if (this.roomOf(user.id)) return socket.emit('error:msg', 'Tu as déjà une partie en cours');
+    let p = this.privateOf(user.id);
+    if (!p) {
+      this.createPrivate(socket, user, mode);
+      p = this.privateOf(user.id);
+      if (!p) return;
+    }
+    if (p.seats.some((x) => x?.userId === fid)) return;
+    const key = `${user.id}:${fid}`;
+    const now = Date.now();
+    if (now - (this.lastInvite.get(key) ?? 0) < 3000) return;
+    this.lastInvite.set(key, now);
+    const inv: FriendInvite = { fromId: user.id, from: user.username, code: p.code, mode: p.mode, at: now };
+    this.emitUser(fid, 'friends:invite', inv);
+    socket.emit('friends:info', `Invitation envoyée à ${this.names.get(fid) ?? 'ton ami'}`);
   }
 
   // ------------------------------------------------------------------ file d'attente
@@ -264,11 +353,13 @@ export class Lobby {
       this.emitUser(uid, 'match:found', { roomId: room.id, kind, mode });
     }
     room.start();
+    for (const uid of room.humanIds()) this.notifyFriends(uid);
     return room;
   }
 
   private onRoomFinished(room: GameRoom, _info: GameOverInfo) {
     for (const uid of room.humanIds()) if (this.userRoom.get(uid) === room.id) this.userRoom.delete(uid);
+    for (const uid of room.humanIds()) this.notifyFriends(uid);
     setTimeout(() => this.rooms.delete(room.id), 60_000);
   }
 

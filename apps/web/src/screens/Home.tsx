@@ -201,10 +201,13 @@ export function Home() {
           </div>
         ) : (
           <div className="panel">
-            <h2>Table privée entre amis</h2>
-            <p className="muted">Crée une table, partage le code, complète avec l'IA si besoin. Non classée.</p>
+            <h2>Jouer entre amis</h2>
+            <p className="muted">Ajoute tes amis, invite-les à ta table d'un clic ou partage un code. L'IA complète les places vides. Non classée.</p>
             <div className="row wrap">
-              <button className="btn gold" onClick={needAccount(() => net.createPrivate(mode))}>
+              <button className="btn gold" onClick={() => go('friends')}>
+                Mes amis
+              </button>
+              <button className="btn ghost" onClick={needAccount(() => net.createPrivate(mode))}>
                 Créer une table
               </button>
               <form

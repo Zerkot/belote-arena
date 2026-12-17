@@ -3543,3 +3543,378 @@ input {
 .seg.wide button {
   padding: 6px 10px;
 }
+
+/* ---------------------------------------------------------------- dernier pli (en haut, discret) */
+.last-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #c8c7c5;
+  font-size: 13px;
+  opacity: 0.85;
+  transition: opacity 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+.last-pill:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.35);
+}
+.lp-k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8b8987;
+}
+.lp-cards {
+  display: inline-flex;
+  gap: 7px;
+}
+.last-pill .cg {
+  font-size: 13px;
+}
+.lp-w {
+  color: #c8c7c5;
+  font-weight: 700;
+}
+.lp-w.ours {
+  color: var(--green);
+}
+.tbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .last-pill {
+    order: 4;
+    width: 100%;
+    justify-content: center;
+    padding: 3px 8px;
+  }
+  .tactions > .icon:first-child {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- points de la donne */
+.hand-pts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+}
+.hand-pts .hp-k {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8b8987;
+}
+.hand-pts b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.hand-pts .hp-us b {
+  color: var(--green);
+}
+.hp-goal {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c8c7c5;
+  font-size: 13px;
+}
+.hp-bar {
+  flex: 0 0 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: #3c3a37;
+  overflow: hidden;
+}
+.hp-bar i {
+  display: block;
+  height: 100%;
+  background: #f7d046;
+  transition: width 0.5s;
+}
+.hp-bar i.ok {
+  background: var(--green);
+}
+.hand-pts.compact {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #262421;
+  gap: 8px;
+  font-size: 12px;
+}
+.hand-pts.compact b {
+  font-size: 14px;
+}
+.hand-pts.compact .hp-k {
+  font-size: 10px;
+}
+
+@media (min-width: 1100px) {
+  .tinfo .hand-pts.compact {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- enchères : qui a annoncé quoi */
+.auction-last {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #1e1d1a;
+  text-align: center;
+  font-size: 15px;
+}
+.auction-last.ours {
+  box-shadow: inset 3px 0 0 var(--green);
+}
+.auction-last.theirs {
+  box-shadow: inset 3px 0 0 #e0703c;
+}
+.al-k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8b8987;
+}
+.al-v small {
+  color: #989795;
+}
+.auction-hist {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 58px;
+  overflow-y: auto;
+}
+.auction-hist li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #3c3a37;
+  font-size: 12px;
+  color: #c8c7c5;
+}
+.auction-hist li b {
+  color: #fff;
+}
+.auction-hist li.pass b {
+  color: #8b8987;
+  font-weight: 600;
+}
+.auction-hist li.coinche,
+.auction-hist li.surcoinche {
+  background: #7a2a2d;
+}
+.auction-hist li:last-child {
+  outline: 1px solid rgba(255, 255, 255, 0.35);
+}
+.bidpanel.auction {
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------- annonce : choix obligatoire */
+.declare-choice.pending {
+  border-left-color: #e0703c;
+}
+.declare-choice.urgent {
+  box-shadow: 0 0 0 2px #f7d046, 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.declare-choice.pending .seg button {
+  color: #fff;
+  background: var(--btn2);
+}
+.declare-choice.pending .seg button:hover {
+  background: var(--btn2-hi);
+}
+
+/* ---------------------------------------------------------------- amis */
+.nav-links button {
+  position: relative;
+}
+.nav-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e02828;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+@media (max-width: 899px) {
+  .nav-badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+  }
+}
+.friends-page {
+  max-width: 760px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.add-friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.add-friend label {
+  display: flex;
+  flex-direction: column;
+}
+.add-friend label small {
+  color: #989795;
+}
+.add-friend .row {
+  flex: 1 1 260px;
+}
+.add-friend input {
+  flex: 1;
+}
+.friend-mode {
+  margin-bottom: 10px;
+}
+.friend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.friend-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.friend-list li:first-child {
+  border-top: 0;
+}
+.friend-list .grow {
+  flex: 1;
+}
+.friend-list .name {
+  font-weight: 700;
+}
+.fr-who {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.fr-who small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #989795;
+  font-size: 12px;
+}
+.fr-online .fr-who small {
+  color: var(--green);
+}
+.fr-offline .f-av {
+  opacity: 0.55;
+}
+.f-av {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  font-weight: 800;
+  color: #fff;
+}
+.f-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #262421;
+  background: #6b6966;
+}
+.f-dot.online {
+  background: var(--green);
+}
+.f-dot.playing {
+  background: #f7d046;
+}
+.small-icon {
+  width: 30px;
+  height: 30px;
+}
+.friend-list.compact li {
+  padding: 5px 0;
+}
+.friend-list.compact .f-av {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+.lobby-invites {
+  margin-top: 10px;
+}
+.lobby-invites h4 {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.invite {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  translate: -50% 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(calc(100% - 20px), 520px);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #262421;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 3px 0 0 var(--green);
+}
+.inv-txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.inv-txt small {
+  color: #989795;
+}
+@media (max-width: 899px) {
+  .invite {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}

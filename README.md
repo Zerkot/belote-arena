@@ -11,7 +11,8 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - **Belote coinchée** : 8 cartes chacun, enchères de 80 à 160 puis Capot, atout à la couleur, **Tout Atout** ou **Sans Atout**, coinche (×2) et surcoinche (×4).
   - Tout Atout : V 14, 9 9, A 6, 10 5, R 3, D 1. Sans Atout : A 19, 10 10, R 4, D 3, V 2. Chaque couleur vaut 38, soit 162 avec le dix de der.
   - En Tout Atout, on fournit et on monte dans la couleur demandée. En Sans Atout, on fournit. On ne coupe jamais.
-  - **Annonces** déclarées en posant sa première carte, si tu le veux : l'appli te montre ce que tu as (« Tu as : Tierce (20) ») et tu choisis *Annoncer* ou *Ne pas annoncer*. Valeurs : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Seule l'équipe qui a la meilleure annonce marque. Les annonces comptent pour faire le contrat ; en cas de chute, elles vont à la défense.
+  - **Annonces** déclarées en posant sa première carte, si tu le veux : l'appli te montre ce que tu as (« Tu as : Tierce (20) ») et tu choisis toi-même *Annoncer* ou *Ne pas annoncer* (rien n'est coché d'avance, la carte ne part pas tant que tu n'as pas choisi). Valeurs : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Seule l'équipe qui a la meilleure annonce marque. Les annonces comptent pour faire le contrat ; en cas de chute, elles vont à la défense.
+  - Pendant les enchères, l'appli affiche **qui a fait la dernière enchère** (partenaire ou adversaire) et l'historique complet du tour.
   - Distribution animée par paquets (3-2-3, 3-3-2 ou 2-3-3 en coinche, 3-2 ou 2-3 puis le complément en belote). Le serveur attend la fin de l'animation.
   - Contrat réussi si l'attaque, belote et annonces comprises, atteint son contrat et fait plus que la défense (capot annoncé : tous les plis). Réussi : contrat + points faits. Coinché : contrat × 2 (ou × 4) + 160. Chuté : la défense marque 160 + contrat × multiplicateur.
 - IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître (deux niveaux de jeu, trois profils d'enchères).
@@ -28,11 +29,15 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 
 **La fluidité**
 - **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or), ou *Épuré*. **4 couleurs** par défaut (pique noir, cœur rouge, carreau bleu, trèfle vert) pour ne plus confondre pique/trèfle et cœur/carreau, ou rouge et noir classique. Les boutons d'enchères et le contrat affichent aussi le nom de la couleur. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
+- **Points de la donne en direct** (« Nous 69 · Eux 24 ») et, en coinche, ce qu'il manque au preneur pour faire son contrat.
+- **Récap du dernier pli** discret en haut de la table : les 4 cartes, la carte maîtresse, le gagnant et les points. Un toucher ouvre le détail.
 - Atouts mis en surbrillance dans la main et dans le pli. Un fil d'événements dit ce qui vient de se passer (« Marcel annonce 90 ♠ », « Pli pour Josette (+24) », « Annonces pour nous : Tierce (+20) »).
 - Cartes animées (motion) : la carte part de ta main vers le pli, les plis sont ramassés vers le gagnant, les donnes sont distribuées.
 - **Pré-sélection** (comme un pré-coup aux échecs) : touche une carte avant ton tour, elle part dès que c'est à toi.
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
+- **Amis** : ajoute un joueur par son pseudo ou depuis son profil, accepte ou refuse les demandes, vois qui est en ligne ou en partie.
+- **Parties entre amis** : invite un ami en un clic (variante et cadence au choix) ; il reçoit une invitation à rejoindre ta table privée. Depuis une table privée, tu peux aussi inviter tes amis en ligne.
 - Tables privées avec code à 5 lettres, complétées par l'IA si besoin.
 - Entraînement hors-ligne contre l'IA, **sans ELO** : la cote ne bouge qu'en multijoueur classé.
 - Interface façon site d'échecs : barre latérale, gros boutons verts en relief, cartes de joueur avec pendule (case blanche pour celui qui joue, rouge sous 5 s), et sur grand écran un panneau qui liste les plis comme une liste de coups.
@@ -130,9 +135,8 @@ Côté iOS, c'est la même chose avec `ios`, mais il faut un Mac avec Xcode.
 
 ## Pistes pour la suite
 
-- Annonces (tierce, cinquante, cent, carrés)
 - Saisons avec remise à zéro douce et récompenses de rang
 - Rejeu des parties et analyse coup par coup (« meilleur coup » calculé par simulation)
-- Amis, chat rapide, spectateurs, tournois Arena
+- Chat rapide, spectateurs, tournois Arena
 - IA « Grand Maître » par simulation Monte-Carlo
 - Détection de collusion en classé (paires de joueurs qui se retrouvent trop souvent)

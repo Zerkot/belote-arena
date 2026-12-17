@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { MODES, isModeId, isVariant } from '@belote/engine';
-import type { ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus, Variant } from '@belote/engine';
+import type { FriendInvite, FriendsState, ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus, Variant } from '@belote/engine';
 import type { GameSource } from './game/source';
 
 /** Version démo : une seule page, sans serveur (jeu contre l'IA uniquement). */
@@ -8,7 +8,7 @@ export const DEMO = import.meta.env.MODE === 'demo';
 /** URL du serveur. Vide = même origine (web). Obligatoire pour l'appli mobile Capacitor. */
 export const SERVER_URL: string = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? '';
 
-export type Screen = 'home' | 'game' | 'leaderboard' | 'profile';
+export type Screen = 'home' | 'game' | 'leaderboard' | 'profile' | 'friends';
 
 export interface Session {
   token: string;
@@ -23,6 +23,9 @@ export interface AppState {
   game: GameSource | null;
   queue: QueueStatus | null;
   lobby: PrivateLobby | null;
+  friends: FriendsState | null;
+  /** Invitations reçues à rejoindre la table d'un ami. */
+  invites: FriendInvite[];
   online: OnlineStats | null;
   connected: boolean;
   authOpen: boolean;
@@ -112,6 +115,8 @@ export const store = createStore<AppState>({
   game: null,
   queue: null,
   lobby: null,
+  friends: null,
+  invites: [],
   online: null,
   connected: false,
   authOpen: false,

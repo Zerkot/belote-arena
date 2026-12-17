@@ -71,6 +71,16 @@ const MIGRATIONS: string[] = [
     abandons INTEGER NOT NULL DEFAULT 0
   );
   `,
+  `
+  CREATE TABLE friendships (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, friend_id)
+  );
+  CREATE INDEX friendships_friend ON friendships(friend_id, status);
+  `,
 ];
 
 function migrate(db: DB) {

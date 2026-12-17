@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AuctionBid, Card, Contract, HandResult, MODES, PROVISIONAL_RD, PlayerView, RoomMeta, SUIT_NAME, SeatPlayer, Suit, TRUMP_NAME, Team, Trump,
-  RANK_LABEL, VARIANT_NAME, contractLabel, declarationName, isSuit, rankOf, suitOf, teamOf, tierFor,
+  RANK_LABEL, VARIANT_NAME, cardPoints, contractLabel, declarationName, isSuit, rankOf, suitOf, teamOf, tierFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
 import { CardBack, CardFace, SuitIcon, TrumpIcon, cardName } from './Card';
@@ -75,10 +75,19 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const [call, setCall] = useState<{ seat: number; word: string; seq: number } | null>(null);
-  // Annonces : c'est au joueur de décider s'il les déclare (oui par défaut).
-  const [announce, setAnnounce] = useState(true);
-  useEffect(() => setAnnounce(true), [view.handNumber]);
-  const play = (card: Card) => source.act(view.myDeclarations.length ? { type: 'play', card, announce } : { type: 'play', card });
+  // Annonces : c'est au joueur de décider s'il les déclare, sans choix par défaut.
+  const [announce, setAnnounce] = useState<boolean | null>(null);
+  const [nudge, setNudge] = useState(0);
+  useEffect(() => setAnnounce(null), [view.handNumber]);
+  const mustChoose = view.myDeclarations.length > 0 && announce === null;
+  const play = (card: Card) => {
+    if (mustChoose) {
+      setNudge((n) => n + 1);
+      return false;
+    }
+    source.act(view.myDeclarations.length ? { type: 'play', card, announce: announce! } : { type: 'play', card });
+    return true;
+  };
   const deal = useDealAnimation(view);
   const dealing = deal.active;
   const myTurn = view.turn === me && !dealing;
@@ -94,10 +103,10 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
       return;
     }
     if (myTurn) {
-      if (view.legal.includes(premove)) play(premove);
-      setPremove(null);
+      if (!view.legal.includes(premove)) setPremove(null);
+      else if (!mustChoose && play(premove)) setPremove(null);
     }
-  }, [myTurn, view.phase, view.trick.length, premove]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [myTurn, view.phase, view.trick.length, premove, mustChoose]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sons
   const prevTrickLen = useRef(view.trick.length);
@@ -185,18 +194,36 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
               Enchères
               {view.contract && (
                 <>
-                  {' '}· {contractLabel(view.contract.value)} <TrumpIcon trump={view.contract.trump} />
+                  {' '}· {contractLabel(view.contract.value)} <TrumpIcon trump={view.contract.trump} named />
                   {view.contract.coinche > 1 && <em className="coinche-tag">×{view.contract.coinche}</em>}
+                  <small> · {view.contract.seat === me ? 'toi' : shortName(meta.players[view.contract.seat]?.name ?? '')}</small>
                 </>
               )}
             </span>
           ) : (
             <span className="trump-chip muted">Enchères · tour {view.phase === 'bidding2' ? 2 : 1}</span>
           )}
+          <HandPoints view={view} myTeam={myTeam} compact />
           <span className="mode-chip">
             {kindLabel(meta)} · {VARIANT_NAME[MODES[meta.mode].variant]} {MODES[meta.mode].name}
           </span>
         </div>
+        {lastTrick && (
+          <button className="last-pill" onClick={() => setShowLast(true)} title="Voir le dernier pli" aria-label="Dernier pli">
+            <span className="lp-k">Dernier pli</span>
+            <span className="lp-cards">
+              {lastTrick.cards.map((c) => (
+                <span key={c.card} className={`cg${c.seat === lastTrick.winner ? ' win' : ''}`}>
+                  <b>{RANK_LABEL[rankOf(c.card)]}</b>
+                  <SuitIcon suit={suitOf(c.card)} />
+                </span>
+              ))}
+            </span>
+            <span className={`lp-w${teamOf(lastTrick.winner) === myTeam ? ' ours' : ''}`}>
+              {lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +{lastTrick.points}
+            </span>
+          </button>
+        )}
         <div className="tactions">
           <button className="icon" onClick={() => setShowLast(true)} disabled={!lastTrick} aria-label="Dernier pli" title="Dernier pli">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -311,7 +338,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         </div>
 
         {bidding && view.bidOptions && !dealing && <BidPanel view={view} onBid={(take, suit) => source.act(take ? { type: 'bid', take: true, suit } : { type: 'bid', take: false })} />}
-        {view.auctionOptions && !dealing && <AuctionPanel key={`${view.handNumber}-${view.auction.length}`} view={view} act={(a) => source.act(a)} />}
+        {view.auctionOptions && !dealing && <AuctionPanel key={`${view.handNumber}-${view.auction.length}`} view={view} meta={meta} me={me} act={(a) => source.act(a)} />}
 
         <AnimatePresence>
           {view.phase === 'handEnd' && view.lastResult && (
@@ -330,7 +357,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
           )}
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
-              key={dealing ? 'deal' : myTurn ? `turn-${view.phase}` : premove ? 'pre' : ticker.key}
+              key={dealing ? 'deal' : myTurn ? `turn-${view.phase}-${mustChoose}` : premove ? 'pre' : ticker.key}
               className={`hint${myTurn ? ' mine' : ''}`}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -340,7 +367,9 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
             >
               {dealing
                 ? `${shortName(meta.players[view.dealer]?.name ?? '')} distribue…`
-                : myTurn && playing
+                : myTurn && playing && mustChoose
+                  ? 'Annonce ou pas ? Choisis d’abord'
+                  : myTurn && playing
                   ? 'À toi de jouer'
                   : myTurn && bidding
                     ? 'À toi de parler'
@@ -352,7 +381,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         </div>
         <AnimatePresence>
           {view.myDeclarations.length > 0 && !dealing && (
-            <DeclareChoice key={`decl-${view.handNumber}`} decls={view.myDeclarations} on={announce} set={setAnnounce} />
+            <DeclareChoice key={`decl-${view.handNumber}`} decls={view.myDeclarations} on={announce} set={setAnnounce} nudge={nudge} myTurn={myTurn} />
           )}
         </AnimatePresence>
         {myTurn && meta.turnDeadline && <TurnBar deadline={meta.turnDeadline} total={meta.turnSeconds * 1000} offset={snap.clockOffset} />}
@@ -467,6 +496,7 @@ function SidePanel({ view, meta, me }: { view: PlayerView; meta: RoomMeta; me: n
           </span>
         )}
       </div>
+      <HandPoints view={view} myTeam={myTeam} />
       <div className="ts-tabs" role="tablist">
         <span className="on">Plis</span>
       </div>
@@ -538,6 +568,54 @@ export function ModeIcon({ id }: { id: import('@belote/engine').ModeId }) {
       <circle cx="12" cy="12" r="4.5" fill="currentColor" />
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** Points de cartes déjà gagnés par chaque équipe dans la donne en cours (dix de der compris). */
+export function handPoints(view: PlayerView): [number, number] {
+  const pts: [number, number] = [0, 0];
+  for (const t of view.tricks) pts[teamOf(t.winner)] += t.points;
+  if (view.phase === 'trickEnd' && view.trickWinner !== null && view.trick.length === 4) {
+    let p = view.trick.reduce((s, c) => s + cardPoints(c.card, view.trump), 0);
+    if (view.tricks.length === 7) p += 10;
+    pts[teamOf(view.trickWinner)] += p;
+  }
+  return pts;
+}
+
+/** Objectif du preneur : la valeur du contrat en coinche, plus de la moitié (82) en belote. */
+function takerGoal(view: PlayerView): number | null {
+  if (view.contract) return view.contract.value >= 250 ? null : view.contract.value;
+  return view.taker !== null ? 82 : null;
+}
+
+function HandPoints({ view, myTeam, compact }: { view: PlayerView; myTeam: Team; compact?: boolean }) {
+  const inPlay = view.phase === 'playing' || view.phase === 'trickEnd';
+  if (!inPlay || view.taker === null) return null;
+  const pts = handPoints(view);
+  const them = (1 - myTeam) as Team;
+  const takerTeam = teamOf(view.taker) as Team;
+  const goal = takerGoal(view);
+  const got = pts[takerTeam];
+  return (
+    <div className={`hand-pts${compact ? ' compact' : ''}`} aria-label="Points de la donne en cours">
+      <span className="hp-k">{compact ? 'Donne' : 'Cette donne'}</span>
+      <span className="hp-us">
+        Nous <b>{pts[myTeam]}</b>
+      </span>
+      <span className="hp-them">
+        Eux <b>{pts[them]}</b>
+      </span>
+      {goal !== null && !compact && (
+        <span className="hp-goal">
+          <span className="hp-bar">
+            <i style={{ width: `${Math.min(100, (got / goal) * 100)}%` }} className={got >= goal ? 'ok' : ''} />
+          </span>
+          {takerTeam === myTeam ? 'Nous' : 'Eux'} : {got} / {goal}
+          {got >= goal ? ' ✓' : ` · il manque ${goal - got}`}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -776,27 +854,30 @@ function Hand({
   );
 }
 
-function DeclareChoice({ decls, on, set }: { decls: import('@belote/engine').Declaration[]; on: boolean; set: (v: boolean) => void }) {
+function DeclareChoice({
+  decls, on, set, nudge, myTurn,
+}: { decls: import('@belote/engine').Declaration[]; on: boolean | null; set: (v: boolean) => void; nudge: number; myTurn: boolean }) {
   const total = decls.reduce((t, d) => t + d.value, 0);
   return (
     <motion.div
-      className="declare-choice"
+      className={`declare-choice${on === null ? ' pending' : ''}${on === null && myTurn ? ' urgent' : ''}`}
       initial={{ y: 16, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
+      animate={nudge ? { y: 0, opacity: 1, x: [0, -10, 10, -6, 6, 0] } : { y: 0, opacity: 1 }}
       exit={{ y: 10, opacity: 0 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 32, x: { duration: 0.4 } }}
+      key={nudge}
       role="group"
       aria-label="Tes annonces"
     >
       <span className="dc-label">
         Tu as : <b>{decls.map((d) => `${declarationName(d)} (${d.value})`).join(' + ')}</b>
-        <small> · déclarée(s) avec ta première carte</small>
+        <small>{on === null ? ' · choisis avant de jouer ta première carte' : on ? ' · sera annoncée avec ta première carte' : ' · ne sera pas annoncée'}</small>
       </span>
       <div className="seg" role="radiogroup">
-        <button role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => set(true)}>
+        <button role="radio" aria-checked={on === true} className={on === true ? 'on' : ''} onClick={() => set(true)}>
           Annoncer {total}
         </button>
-        <button role="radio" aria-checked={!on} className={!on ? 'on off' : ''} onClick={() => set(false)}>
+        <button role="radio" aria-checked={on === false} className={on === false ? 'on off' : ''} onClick={() => set(false)}>
           Ne pas annoncer
         </button>
       </div>
@@ -830,11 +911,13 @@ function BidPanel({ view, onBid }: { view: PlayerView; onBid: (take: boolean, su
 
 const TRUMP_CHOICES: Trump[] = ['S', 'H', 'D', 'C', 'TA', 'SA'];
 
-function AuctionPanel({ view, act }: { view: PlayerView; act: (a: import('@belote/engine').Action) => void }) {
+function AuctionPanel({ view, meta, me, act }: { view: PlayerView; meta: RoomMeta; me: number; act: (a: import('@belote/engine').Action) => void }) {
   const o = view.auctionOptions!;
   const [idx, setIdx] = useState(0);
   const value = o.values[Math.min(idx, o.values.length - 1)];
   const c = view.contract;
+  const name = (s: number) => (s === me ? 'Toi' : shortName(meta.players[s]?.name ?? ''));
+  const role = (s: number) => (s === me ? '' : teamOf(s) === teamOf(me) ? 'partenaire' : 'adversaire');
   return (
     <motion.div
       className="bidpanel auction"
@@ -842,6 +925,36 @@ function AuctionPanel({ view, act }: { view: PlayerView; act: (a: import('@belot
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
     >
+      <div className={`auction-last${c ? (teamOf(c.seat) === teamOf(me) ? ' ours' : ' theirs') : ''}`}>
+        {c ? (
+          <>
+            <span className="al-k">Dernière enchère</span>
+            <span className="al-v">
+              <b>{name(c.seat)}</b>
+              {role(c.seat) && <small> ({role(c.seat)})</small>} : <b>{contractLabel(c.value)}</b> <TrumpIcon trump={c.trump} named />
+              {c.coinche > 1 && <em className="coinche-tag">{c.coinche === 2 ? 'coinché' : 'surcoinché'}</em>}
+            </span>
+          </>
+        ) : (
+          <span className="al-v">Personne n'a encore annoncé : à toi d'ouvrir ou de passer</span>
+        )}
+      </div>
+      {view.auction.length > 0 && (
+        <ol className="auction-hist" aria-label="Enchères de la donne">
+          {view.auction.map((b, i) => (
+            <li key={i} className={b.kind}>
+              <span>{name(b.seat)}</span>
+              {b.kind === 'bid' ? (
+                <b>
+                  {contractLabel(b.value!)} <TrumpIcon trump={b.trump!} />
+                </b>
+              ) : (
+                <b>{auctionWord(b)}</b>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
       {o.canSurcoinche ? (
         <p className="auction-note">
           Ton contrat <b>{contractLabel(c!.value)}</b> <TrumpIcon trump={c!.trump} /> est coinché !

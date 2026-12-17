@@ -67,6 +67,33 @@ export interface PrivateLobby {
   seats: ({ userId: number | null; name: string; isBot: boolean } | null)[];
 }
 
+export type FriendStatus = 'online' | 'playing' | 'offline';
+
+export interface FriendEntry {
+  id: number;
+  username: string;
+  status: FriendStatus;
+  /** Meilleure cote (mode le plus joué), null si jamais classé. */
+  rating: number | null;
+}
+
+export interface FriendsState {
+  friends: FriendEntry[];
+  /** Demandes reçues, en attente de ma réponse. */
+  incoming: { id: number; username: string }[];
+  /** Demandes envoyées, en attente. */
+  outgoing: { id: number; username: string }[];
+}
+
+/** Invitation d'un ami à rejoindre sa table privée. */
+export interface FriendInvite {
+  fromId: number;
+  from: string;
+  code: string;
+  mode: ModeId;
+  at: number;
+}
+
 export interface OnlineStats {
   online: number;
   playing: number;
