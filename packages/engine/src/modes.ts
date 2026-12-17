@@ -1,4 +1,5 @@
 // Modes de jeu classés : chacun a sa propre cote, comme Bullet / Blitz / Rapide aux échecs.
+// Belote en 501 points, coinche en 701 : la cadence ne change que le temps par coup.
 
 export type Variant = 'belote' | 'coinche';
 export const VARIANTS: readonly Variant[] = ['belote', 'coinche'];
@@ -19,31 +20,31 @@ export interface GameMode {
 
 export const MODES: Record<ModeId, GameMode> = {
   blitz: { id: 'blitz', variant: 'belote', name: 'Blitz', targetScore: 501, turnSeconds: 8, description: '501 pts · 8 s par coup' },
-  rapide: { id: 'rapide', variant: 'belote', name: 'Rapide', targetScore: 1001, turnSeconds: 15, description: '1001 pts · 15 s par coup' },
-  classique: { id: 'classique', variant: 'belote', name: 'Classique', targetScore: 1001, turnSeconds: 30, description: '1001 pts · 30 s par coup' },
+  rapide: { id: 'rapide', variant: 'belote', name: 'Rapide', targetScore: 501, turnSeconds: 15, description: '501 pts · 15 s par coup' },
+  classique: { id: 'classique', variant: 'belote', name: 'Classique', targetScore: 501, turnSeconds: 30, description: '501 pts · 30 s par coup' },
   'coinche-blitz': {
     id: 'coinche-blitz',
     variant: 'coinche',
     name: 'Blitz',
-    targetScore: 1000,
+    targetScore: 701,
     turnSeconds: 10,
-    description: '1000 pts · 10 s par coup',
+    description: '701 pts · 10 s par coup',
   },
   'coinche-rapide': {
     id: 'coinche-rapide',
     variant: 'coinche',
     name: 'Rapide',
-    targetScore: 1500,
+    targetScore: 701,
     turnSeconds: 15,
-    description: '1500 pts · 15 s par coup',
+    description: '701 pts · 15 s par coup',
   },
   'coinche-classique': {
     id: 'coinche-classique',
     variant: 'coinche',
     name: 'Classique',
-    targetScore: 2000,
+    targetScore: 701,
     turnSeconds: 30,
-    description: '2000 pts · 30 s par coup',
+    description: '701 pts · 30 s par coup',
   },
 };
 

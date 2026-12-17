@@ -49,7 +49,7 @@ function attachLocal(g: LocalGame) {
 export function startPractice(level: BotLevel, variant: Variant = 'belote') {
   store.get().game?.leave();
   pendingHot = null;
-  attachLocal(new LocalGame(level, variant === 'coinche' ? MODES['coinche-rapide'] : { ...MODES.rapide, targetScore: 1001 }));
+  attachLocal(new LocalGame(level, variant === 'coinche' ? MODES['coinche-rapide'] : MODES.rapide));
 }
 
 export function resumeLocal() {

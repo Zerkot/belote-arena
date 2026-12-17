@@ -15,7 +15,7 @@ export const nextSeat = (s: Seat): Seat => (s + 1) % 4;
 export const partnerOf = (s: Seat): Seat => (s + 2) % 4;
 
 export interface GameConfig {
-  /** Score à atteindre pour gagner la partie (501, 1000…). */
+  /** Score à atteindre pour gagner la partie (501 en belote, 701 en coinche). */
   targetScore: number;
   /** Variante (belote classique par défaut). */
   variant?: Variant;

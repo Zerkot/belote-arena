@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { io as ioc, Socket } from 'socket.io-client';
-import { GameOverInfo, GameUpdate, ProfileResponse, botAction } from '@belote/engine';
+import { GameOverInfo, GameUpdate, MODES, ProfileResponse, botAction } from '@belote/engine';
 import { createApp } from '../src/app.js';
 
 const fast = { trickEnd: 5, handEnd: 5, allPassed: 5, botMin: 1, botMax: 2, afkDelay: 1, grace: 50, deal: 0 };
@@ -104,7 +104,7 @@ describe('serveur', () => {
     const results = await Promise.all(clients.map((c) => c.over));
     const info = results[0]!;
     expect(info.ranked).toBe(true);
-    expect(Math.max(...info.scores)).toBeGreaterThanOrEqual(1000);
+    expect(Math.max(...info.scores)).toBeGreaterThanOrEqual(MODES['coinche-blitz'].targetScore);
     expect(sawContract).toBe(true);
     const lb = (await (await fetch(`${base}/api/leaderboard?mode=coinche-blitz`)).json()) as any;
     expect(lb.entries).toHaveLength(4);

@@ -18,7 +18,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 
 **La compétition**
 - **Glicko-2**, l'algorithme utilisé par les grands sites d'échecs : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
-- Une cote par variante et par cadence. Belote : **Blitz** (501 pts, 8 s par coup), **Rapide** (1001 pts, 15 s), **Classique** (1001 pts, 30 s). Coinche : Blitz (1000 pts, 10 s), Rapide (1500 pts, 15 s), Classique (2000 pts, 30 s).
+- Une cote par variante et par cadence. Belote en **501 points**, coinche en **701 points** ; la cadence règle le temps par coup : Belote **Blitz** 8 s, **Rapide** 15 s, **Classique** 30 s ; Coinche Blitz 10 s, Rapide 15 s, Classique 30 s.
 - Cote provisoire « ? » au début. Le RD remonte en cas d'inactivité.
 - 9 rangs, de Bois à Légende, avec barre de progression, promotions et rétrogradations.
 - Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche, comme aux échecs.
