@@ -11,7 +11,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - **Belote coinchée** : 8 cartes chacun, enchères de 80 à 160 puis Capot, atout à la couleur, **Tout Atout** ou **Sans Atout**, coinche (×2) et surcoinche (×4).
   - Tout Atout : V 14, 9 9, A 6, 10 5, R 3, D 1. Sans Atout : A 19, 10 10, R 4, D 3, V 2. Chaque couleur vaut 38, soit 162 avec le dix de der.
   - En Tout Atout, on fournit et on monte dans la couleur demandée. En Sans Atout, on fournit. On ne coupe jamais.
-  - **Annonces** déclarées en posant sa première carte : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Seule l'équipe qui a la meilleure annonce marque. Les annonces comptent pour faire le contrat ; en cas de chute, elles vont à la défense.
+  - **Annonces** déclarées en posant sa première carte, si tu le veux : l'appli te montre ce que tu as (« Tu as : Tierce (20) ») et tu choisis *Annoncer* ou *Ne pas annoncer*. Valeurs : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Seule l'équipe qui a la meilleure annonce marque. Les annonces comptent pour faire le contrat ; en cas de chute, elles vont à la défense.
   - Distribution animée par paquets (3-2-3, 3-3-2 ou 2-3-3 en coinche, 3-2 ou 2-3 puis le complément en belote). Le serveur attend la fin de l'animation.
   - Contrat réussi si l'attaque, belote et annonces comprises, atteint son contrat et fait plus que la défense (capot annoncé : tous les plis). Réussi : contrat + points faits. Coinché : contrat × 2 (ou × 4) + 160. Chuté : la défense marque 160 + contrat × multiplicateur.
 - IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître (deux niveaux de jeu, trois profils d'enchères).
@@ -27,14 +27,16 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - Classement par cadence, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
 
 **La fluidité**
-- **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or) ; *4 couleurs*, pour lire les couleurs d'un coup d'œil ; *Épuré*. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
+- **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or), ou *Épuré*. **4 couleurs** par défaut (pique noir, cœur rouge, carreau bleu, trèfle vert) pour ne plus confondre pique/trèfle et cœur/carreau, ou rouge et noir classique. Les boutons d'enchères et le contrat affichent aussi le nom de la couleur. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
 - Atouts mis en surbrillance dans la main et dans le pli. Un fil d'événements dit ce qui vient de se passer (« Marcel annonce 90 ♠ », « Pli pour Josette (+24) », « Annonces pour nous : Tierce (+20) »).
 - Cartes animées (motion) : la carte part de ta main vers le pli, les plis sont ramassés vers le gagnant, les donnes sont distribuées.
 - **Pré-sélection** (comme un pré-coup aux échecs) : touche une carte avant ton tour, elle part dès que c'est à toi.
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
 - Tables privées avec code à 5 lettres, complétées par l'IA si besoin.
-- Entraînement hors-ligne contre l'IA, avec sa propre cote d'entraînement.
+- Entraînement hors-ligne contre l'IA, **sans ELO** : la cote ne bouge qu'en multijoueur classé.
+- Interface façon site d'échecs : barre latérale, gros boutons verts en relief, cartes de joueur avec pendule (case blanche pour celui qui joue, rouge sous 5 s), et sur grand écran un panneau qui liste les plis comme une liste de coups.
+- Le jeu tourne dans le sens des aiguilles d'une montre : après toi, c'est le joueur à ta gauche.
 
 **La sécurité**
 - Le serveur fait autorité : un client ne reçoit **que sa propre main**, et toutes les actions sont validées côté serveur.

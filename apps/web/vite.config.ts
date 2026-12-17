@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => {
               short_name: 'Belote Arena',
               description: 'Belote en ligne classée : cote Glicko-2, rangs, classements.',
               lang: 'fr',
-              theme_color: '#0c3b2e',
-              background_color: '#082a21',
+              theme_color: '#312e2b',
+              background_color: '#312e2b',
               display: 'standalone',
               orientation: 'any',
               icons: [

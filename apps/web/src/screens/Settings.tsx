@@ -1,5 +1,5 @@
 import type { Card } from '@belote/engine';
-import { BACK_COLORS, DECK_STYLES } from '../game/cardArt';
+import { BACK_COLORS, DECK_STYLES, INK4 } from '../game/cardArt';
 import { CardBack, CardFace } from '../game/Card';
 import { setPrefs, usePrefs } from '../prefs';
 import { Dialog } from '../ui/Dialog';
@@ -33,6 +33,30 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      <h4 className="set-h">Couleurs</h4>
+      <div className="seg wide" role="radiogroup" aria-label="Couleurs des enseignes">
+        <button role="radio" aria-checked={prefs.four} className={prefs.four ? 'on' : ''} onClick={() => setPrefs({ four: true })}>
+          <span className="s4">
+            <i style={{ color: INK4.S }}>♠</i>
+            <i style={{ color: INK4.H }}>♥</i>
+            <i style={{ color: INK4.D }}>♦</i>
+            <i style={{ color: INK4.C }}>♣</i>
+          </span>
+          <span className="sw-t">
+            4 couleurs <small>recommandé</small>
+          </span>
+        </button>
+        <button role="radio" aria-checked={!prefs.four} className={!prefs.four ? 'on' : ''} onClick={() => setPrefs({ four: false })}>
+          <span className="s4">
+            <i>♠</i>
+            <i className="r">♥</i>
+            <i className="r">♦</i>
+            <i>♣</i>
+          </span>
+          <span className="sw-t">Rouge et noir</span>
+        </button>
+      </div>
+      <p className="set-note">En 4 couleurs, le carreau est bleu et le trèfle vert : impossible de confondre pique/trèfle ou cœur/carreau.</p>
       <h4 className="set-h">Dos des cartes</h4>
       <div className="back-list" role="radiogroup" aria-label="Dos des cartes">
         {BACK_COLORS.map((b) => (

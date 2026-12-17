@@ -1,10 +1,10 @@
 // Partie hors-ligne : le moteur et l'IA tournent dans le navigateur.
 import {
   Action, BotLevel, GameMode, GameOverInfo, GameState, RoomMeta, actorToPlay, advance, applyAction, botAction,
-  announcePause, createGame, dealDuration, previewDeltas, updateTeams, viewFor, winProbability,
+  announcePause, createGame, dealDuration, viewFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
-import { BOT_LEVELS, addPracticeStats, loadPractice, savePractice } from './practice';
+import { addPracticeStats, loadPractice, savePractice } from './practice';
 
 const NAMES = ['Marcel', 'Josette', 'Raymond', 'Ginette', 'Lucien', 'Paulette', 'Gaston', 'Simone'];
 const T = { trickEnd: 1600, handEnd: 5000, allPassed: 2000, botMin: 950, botMax: 1700 };
@@ -27,12 +27,10 @@ export class LocalGame implements GameSource {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private over: GameOverInfo | null = null;
   private disposed = false;
-  private botRating: number;
   private dealShown = 0;
   private callShown = 0;
 
   constructor(readonly level: BotLevel, readonly mode: GameMode, saved?: LocalSave) {
-    this.botRating = BOT_LEVELS.find((l) => l.id === level)!.rating;
     if (saved) {
       this.state = saved.state;
       // Sauvegarde d'une version précédente : champs ajoutés depuis
@@ -66,19 +64,8 @@ export class LocalGame implements GameSource {
     return () => this.subs.delete(fn);
   }
 
-  private ratings() {
-    const me = loadPractice().rating;
-    const bot = { rating: this.botRating, rd: 60, vol: 0.06 };
-    return [me, bot, bot, bot];
-  }
-
   private meta(): RoomMeta {
-    const r = this.ratings();
-    const preview = previewDeltas([
-      [r[0]!, r[2]!],
-      [r[1]!, r[3]!],
-    ])[0]![0]!;
-    const wp = winProbability([r[0]!, r[2]!], [r[1]!, r[3]!]);
+    // Pas de cote contre l'IA : l'ELO ne compte qu'en multijoueur classé.
     return {
       roomId: this.id,
       kind: 'practice',
@@ -89,15 +76,13 @@ export class LocalGame implements GameSource {
         userId: null,
         isBot: seat !== 0,
         connected: true,
-        rating: Math.round(r[seat]!.rating),
-        rd: Math.round(r[seat]!.rd),
-        preview: seat === 0 ? preview : undefined,
+        rating: null,
+        rd: null,
       })),
       mySeat: 0,
       turnDeadline: null,
       turnSeconds: this.mode.turnSeconds,
       serverNow: Date.now(),
-      winProbability: [wp, 1 - wp],
     };
   }
 
@@ -170,30 +155,17 @@ export class LocalGame implements GameSource {
   private finish() {
     if (this.over) return;
     const p = loadPractice();
-    const r = this.ratings();
     const winner = this.state.winner!;
-    const [teamA] = updateTeams(
-      [
-        [r[0]!, r[2]!],
-        [r[1]!, r[3]!],
-      ],
-      winner,
-    );
-    const before = p.rating.rating;
-    p.rating = teamA[0]!;
     p.games++;
     if (winner === 0) p.wins++;
-    p.peak = Math.max(p.peak, p.rating.rating);
-    p.history.push({ t: Date.now(), rating: p.rating.rating });
-    if (p.history.length > 500) p.history.shift();
     addPracticeStats(p, this.state.history, 0);
     savePractice(p);
     this.over = {
       roomId: this.id,
       winner,
       scores: this.state.scores,
-      ranked: true,
-      ratingChanges: [{ seat: 0, userId: null, name: p.name, before, after: p.rating.rating, delta: p.rating.rating - before, rdAfter: p.rating.rd }],
+      ranked: false,
+      ratingChanges: [],
     };
   }
 

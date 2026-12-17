@@ -109,22 +109,12 @@ export function Profile() {
           <div className="page-head">
             <h1>{DEMO ? 'Ton profil' : 'Entraînement'}</h1>
           </div>
-          <div className="rating-cards">
-            <div className="rating-card on">
-              <span className="rc-mode">Contre l'IA</span>
-              <span className="rc-val">
-                <RatingValue rating={practice.rating.rating} rd={practice.rating.rd} />
-              </span>
-              <TierBadge rating={practice.rating.rating} size="sm" />
-              <TierProgress rating={practice.rating.rating} />
-              <span className="rc-meta">
-                {plural(practice.games, 'partie')} · {Math.round((100 * practice.wins) / Math.max(1, practice.games))}% de victoires · record {Math.round(practice.peak)}
-              </span>
-            </div>
-          </div>
           <div className="panel">
-            <h2>Évolution</h2>
-            <RatingChart points={withStart(practice.history)} />
+            <h2>Contre l'IA</h2>
+            <p className="muted">
+              {plural(practice.games, 'partie')} · {Math.round((100 * practice.wins) / Math.max(1, practice.games))}% de victoires. Pas d'ELO contre l'IA : ta cote ne se joue qu'en
+              multijoueur classé{DEMO ? ', dans la version en ligne' : ''}.
+            </p>
           </div>
           <StatsGrid stats={{ ...practice.stats, abandons: 0 }} games={practice.games} wins={practice.wins} label="Parties" />
         </>

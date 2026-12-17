@@ -10,8 +10,10 @@ import { RatingValue, TierBadge } from '../ui/Tier';
 import { hasLocalSave, resumeLocal, startPractice } from '../launch';
 import { VariantSwitch } from '../ui/VariantSwitch';
 import { sameSpeedIn } from '../state';
+import { ModeIcon } from '../game/Table';
 
 const HERO_CARDS: Card[] = ['9H', 'AH', 'JH', 'KH', 'QH'];
+const HERO_TRICK: Card[] = ['TS', 'AS', 'KD', '7C'];
 
 export function Home() {
   const session = useApp((s) => s.session);
@@ -36,86 +38,144 @@ export function Home() {
   };
   const myRating = (m: ModeId) => session?.ratings.find((r) => r.mode === m);
 
+  const playOnline = needAccount(() => (session!.user.isGuest ? store.set({ authOpen: true }) : net.joinQueue(mode, true)));
   return (
     <main className="home">
-      <section className="hero band">
-        <div className="hero-copy">
-          <h1>Belote Arena</h1>
-          <p className="lead">
-            Belote classique ou coinchée en 2 contre 2, parties classées et cote Glicko-2 par variante et par cadence. Chaque partie compte, du Bois à Légende.
+      <section className="cc-hero band">
+        <div className="cc-board" aria-hidden="true">
+          <div className="cc-felt">
+            <div className="cc-trick">
+              {HERO_TRICK.map((c, i) => (
+                <div key={c} className={`cc-tc p${i}`}>
+                  <motion.div
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 22, delay: 0.25 + i * 0.12 }}
+                    style={{ width: '100%', height: '100%' }}
+                  >
+                    <CardFace card={c} />
+                  </motion.div>
+                </div>
+              ))}
+            </div>
+            <div className="cc-hand">
+              {HERO_CARDS.map((c, i) => (
+                <motion.div
+                  key={c}
+                  className="hero-card"
+                  initial={{ y: 80, opacity: 0, rotate: 0 }}
+                  animate={{ y: Math.abs(i - 2) * 8, opacity: 1, rotate: (i - 2) * 8 }}
+                  transition={{ type: 'spring', stiffness: 160, damping: 18, delay: 0.1 + i * 0.06 }}
+                >
+                  <CardFace card={c} />
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="cc-play">
+          <h1>Joue à la belote en ligne, classé comme aux échecs</h1>
+          <p className="cc-stats">
+            {online ? (
+              <>
+                <span>
+                  <b>{online.playing}</b> en partie
+                </span>
+                <span>
+                  <span className={`dot ${connected ? 'on' : ''}`} /> <b>{online.online}</b> en ligne
+                </span>
+              </>
+            ) : (
+              <span>Belote classique ou coinchée · 2 contre 2 · ELO Glicko-2</span>
+            )}
           </p>
+          <VariantSwitch big />
+          {!DEMO && (
+          <div className="cc-modes" role="tablist" aria-label="Cadence">
+            {modesOf(variant).map((m) => (
+              <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+                <ModeIcon id={m} />
+                <b>{MODES[m].name}</b>
+                <small>{MODES[m].description}</small>
+              </button>
+            ))}
+          </div>
+          )}
           {DEMO ? (
-            <div className="hero-actions">
-              <VariantSwitch big />
-              <button className="btn gold big" onClick={() => startPractice('normal', variant)}>
-                Jouer contre l'IA
+            <>
+              <button className="cc-btn primary" onClick={() => startPractice('normal', variant)}>
+                <BigIcon k="bot" />
+                <span>
+                  <b>Jouer contre l'IA</b>
+                  <small>Entraînement hors-ligne · sans ELO</small>
+                </span>
               </button>
               {hasLocalSave() && (
-                <button className="btn ghost big" onClick={resumeLocal}>
-                  Reprendre la partie
+                <button className="cc-btn" onClick={resumeLocal}>
+                  <BigIcon k="resume" />
+                  <span>
+                    <b>Reprendre la partie</b>
+                    <small>Là où tu t'étais arrêté</small>
+                  </span>
                 </button>
               )}
-            </div>
+              <div className="cc-btn disabled" aria-disabled="true">
+                <BigIcon k="online" />
+                <span>
+                  <b>Jouer en ligne · classé</b>
+                  <small>L'ELO ne compte qu'en multijoueur : disponible dans l'application en ligne</small>
+                </span>
+              </div>
+            </>
           ) : (
-            <div className="hero-actions">
-              <VariantSwitch big />
-              <div className="mode-tabs" role="tablist" aria-label="Cadence">
-                {modesOf(variant).map((m) => (
-                  <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
-                    <b>{MODES[m].name}</b>
-                    <small>{MODES[m].description}</small>
-                  </button>
-                ))}
-              </div>
-              <div className="row wrap">
-                <button className="btn gold big" onClick={needAccount(() => (session!.user.isGuest ? store.set({ authOpen: true }) : net.joinQueue(mode, true)))}>
-                  Partie classée
-                </button>
-                <button className="btn ghost big" onClick={needAccount(() => net.joinQueue(mode, false))}>
-                  Partie rapide
-                </button>
-              </div>
+            <>
+              <button className="cc-btn primary" onClick={playOnline}>
+                <BigIcon k="online" />
+                <span>
+                  <b>Jouer en ligne</b>
+                  <small>Partie classée {modeLabel(mode)} contre des joueurs de ton niveau</small>
+                </span>
+              </button>
+              <button className="cc-btn" onClick={needAccount(() => net.joinQueue(mode, false))}>
+                <BigIcon k="casual" />
+                <span>
+                  <b>Partie rapide</b>
+                  <small>En ligne, non classée</small>
+                </span>
+              </button>
+              <button className="cc-btn" onClick={() => startPractice('normal', variant)}>
+                <BigIcon k="bot" />
+                <span>
+                  <b>Jouer contre l'IA</b>
+                  <small>Entraînement · sans ELO</small>
+                </span>
+              </button>
               {session && !session.user.isGuest && myRating(mode) && (
                 <p className="my-line">
                   Ta cote {modeLabel(mode)} : <RatingValue rating={myRating(mode)!.rating} rd={myRating(mode)!.rd} /> <TierBadge rating={myRating(mode)!.rating} size="sm" />
                 </p>
               )}
               {session?.user.isGuest && <p className="my-line">Compte invité : crée un compte pour jouer en classé et garder ta cote.</p>}
-              {online && (
-                <p className="online">
-                  <span className={`dot ${connected ? 'on' : ''}`} /> {online.online} en ligne · {online.playing} en partie
-                </p>
-              )}
-            </div>
+            </>
           )}
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          {HERO_CARDS.map((c, i) => (
-            <motion.div
-              key={c}
-              className="hero-card"
-              initial={{ y: 120, opacity: 0, rotate: 0 }}
-              animate={{ y: Math.abs(i - 2) * 14, opacity: 1, rotate: (i - 2) * 11 }}
-              transition={{ type: 'spring', stiffness: 160, damping: 18, delay: 0.15 + i * 0.07 }}
-            >
-              <CardFace card={c} />
-            </motion.div>
-          ))}
         </div>
       </section>
 
       <section className="band grid-2">
         <div className="panel">
-          <h2>Entraînement contre l'IA · {VARIANT_NAME[variant]}</h2>
-          <p className="muted">Hors-ligne, sans chrono. Ta cote d'entraînement : <b>{Math.round(practice.rating.rating)}</b> ({practice.games} parties).</p>
+          <h2>Jouer contre l'IA · {VARIANT_NAME[variant]}</h2>
+          <p className="muted">
+            Hors-ligne, sans chrono et sans ELO : la cote ne bouge qu'en multijoueur classé.
+            {practice.games > 0 && ` ${practice.games} partie${practice.games > 1 ? 's' : ''} jouée${practice.games > 1 ? 's' : ''}, ${practice.wins} gagnée${practice.wins > 1 ? 's' : ''}.`}
+          </p>
           <div className="levels">
             {BOT_LEVELS.map((l) => (
-              <button key={l.id} className="level" onClick={() => startPractice(l.id as BotLevel, variant)}>
+              <button key={l.id} className={`level lv-${l.id}`} onClick={() => startPractice(l.id as BotLevel, variant)}>
+                <span className="lv-av" aria-hidden="true">
+                  <BigIcon k="bot" />
+                </span>
                 <b>{l.name}</b>
                 <span>{l.blurb}</span>
-                <small>
-                  IA ≈ {l.rating} · <TierBadge rating={l.rating} size="sm" />
-                </small>
               </button>
             ))}
           </div>
@@ -221,5 +281,38 @@ function RatingExplainer() {
         <li>Une cote par cadence. Sans jouer, ta fiabilité baisse et ta cote rebouge plus vite au retour.</li>
       </ul>
     </div>
+  );
+}
+
+function BigIcon({ k }: { k: 'online' | 'bot' | 'casual' | 'resume' }) {
+  if (k === 'online')
+    return (
+      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <rect x="5" y="7" width="12" height="17" rx="2.5" transform="rotate(-12 11 15.5)" fill="#fff" opacity=".55" />
+        <rect x="14" y="6" width="12" height="17" rx="2.5" transform="rotate(10 20 14.5)" fill="#fff" />
+        <path d="M20 11.5l1.6 3.3 3.4.4-2.5 2.4.7 3.4-3.2-1.7-3 1.7.6-3.4-2.5-2.4 3.4-.4z" fill="#81b64c" />
+      </svg>
+    );
+  if (k === 'bot')
+    return (
+      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <rect x="6" y="10" width="20" height="16" rx="5" fill="currentColor" />
+        <circle cx="12.5" cy="18" r="2.4" fill="#262421" />
+        <circle cx="19.5" cy="18" r="2.4" fill="#262421" />
+        <path d="M16 4v6" stroke="currentColor" strokeWidth="2.4" />
+        <circle cx="16" cy="4" r="2" fill="currentColor" />
+      </svg>
+    );
+  if (k === 'casual')
+    return (
+      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M18 3L7 18h8l-2 11 12-16h-8z" fill="currentColor" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+      <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="2.6" />
+      <path d="M13 11l8 5-8 5z" fill="currentColor" />
+    </svg>
   );
 }

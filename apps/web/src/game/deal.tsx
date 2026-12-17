@@ -12,13 +12,25 @@ export interface DealAnim {
   counts: number[];
   /** Cartes de ma main déjà arrivées (null = toutes). */
   myVisible: Set<Card> | null;
-  /** Paquet en vol. */
-  flying: { key: string; from: number; to: number; n: number } | null;
+  /** Paquets en vol (plusieurs à la fois : chaque paquet part avant que le précédent soit arrivé). */
+  flying: Flight[];
+  /** Cartes encore sur le tas du donneur. */
+  left: number;
   /** Index du paquet en cours (pour l'étiquette 3 · 2 · 3). */
   packetIndex: number;
   /** Tour de distribution en cours (0, 1, 2). */
   round: number;
 }
+
+export interface Flight {
+  key: string;
+  from: number;
+  to: number;
+  n: number;
+}
+
+/** Durée de vol d'un paquet : plus longue que l'intervalle entre deux paquets, les vols se chevauchent. */
+export const FLIGHT_MS = Math.round(DEAL_TIMING.packet * 1.75);
 
 /** Une donne est « fraîche » tant que personne n'a encore parlé / joué. */
 function isFresh(v: PlayerView) {
@@ -28,7 +40,7 @@ function isFresh(v: PlayerView) {
 
 export function useDealAnimation(view: PlayerView): DealAnim {
   const me = view.seat ?? 0;
-  const idle: DealAnim = { active: false, counts: view.handCounts, myVisible: null, flying: null, packetIndex: -1, round: -1 };
+  const idle: DealAnim = { active: false, counts: view.handCounts, myVisible: null, flying: [], left: 0, packetIndex: -1, round: -1 };
   const [anim, setAnim] = useState<DealAnim>(idle);
   const seenSeq = useRef<number | null>(null);
   const prevHand = useRef<Card[]>(view.hand);
@@ -61,23 +73,32 @@ export function useDealAnimation(view: PlayerView): DealAnim {
     const perRound = 4;
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    setAnim({ active: true, counts: counts.slice(), myVisible: visible(), flying: null, packetIndex: -1, round: 0 });
+    let left = packets.reduce((t, p) => t + p.n, 0);
+    setAnim({ active: true, counts: counts.slice(), myVisible: visible(), flying: [], left, packetIndex: -1, round: 0 });
     packets.forEach((p, i) => {
       const t = DEAL_TIMING.start + i * DEAL_TIMING.packet;
+      const key = `${seq}-${i}`;
       timers.current.push(
         setTimeout(() => {
-          setAnim((a) => ({ ...a, flying: { key: `${seq}-${i}`, from: view.dealer, to: p.seat, n: p.n }, packetIndex: i, round: Math.floor(i / perRound) }));
+          left -= p.n;
+          const f: Flight = { key, from: view.dealer, to: p.seat, n: p.n };
+          setAnim((a) => ({ ...a, flying: [...a.flying, f], left, packetIndex: i, round: Math.floor(i / perRound) }));
         }, t),
+        // Le paquet « se pose » : les cartes apparaissent chez le joueur pendant que le paquet s'efface
         setTimeout(() => {
           counts[p.seat]! += p.n;
           if (p.seat === me) mine += p.n;
           playCardSound();
-          setAnim((a) => ({ ...a, counts: counts.slice(), myVisible: visible(), flying: null }));
-        }, t + DEAL_TIMING.packet * 0.85),
+          setAnim((a) => ({ ...a, counts: counts.slice(), myVisible: visible() }));
+        }, t + FLIGHT_MS * 0.78),
+        setTimeout(() => setAnim((a) => ({ ...a, flying: a.flying.filter((x) => x.key !== key) })), t + FLIGHT_MS),
       );
     });
     timers.current.push(
-      setTimeout(() => setAnim({ ...idle, counts: view.handCounts }), DEAL_TIMING.start + packets.length * DEAL_TIMING.packet + DEAL_TIMING.end * 0.6),
+      setTimeout(
+        () => setAnim({ ...idle, counts: view.handCounts }),
+        DEAL_TIMING.start + (packets.length - 1) * DEAL_TIMING.packet + FLIGHT_MS + Math.max(0, DEAL_TIMING.end - (FLIGHT_MS - DEAL_TIMING.packet)) * 0.6,
+      ),
     );
   }, [view.deal.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -89,9 +110,9 @@ export function useDealAnimation(view: PlayerView): DealAnim {
 /** Positions des sièges par rapport au centre de la table (0 = moi, en bas). */
 export function seatPoint(rel: number, w: number, h: number) {
   return [
-    { x: 0, y: h * 0.4 },
+    { x: 0, y: h * 0.5 },
     { x: w * 0.42, y: -h * 0.02 },
-    { x: 0, y: -h * 0.36 },
+    { x: 0, y: -h * 0.4 },
     { x: -w * 0.42, y: -h * 0.02 },
   ][rel]!;
 }
@@ -99,38 +120,54 @@ export function seatPoint(rel: number, w: number, h: number) {
 export function DealLayer({ anim, view, rel, w, h, cw }: { anim: DealAnim; view: PlayerView; rel: (s: number) => number; w: number; h: number; cw: number }) {
   if (!anim.active) return null;
   const dealer = seatPoint(rel(view.dealer), w, h);
-  const pile = { x: dealer.x * 0.55, y: dealer.y * 0.55 };
+  const pile = { x: dealer.x * 0.5, y: dealer.y * 0.5 };
   const pattern = view.deal.kind === 'complement' ? null : view.deal.pattern;
   const bw = cw * 0.62;
   const bh = bw * 1.42;
-  const f = anim.flying;
-  const to = f ? seatPoint(rel(f.to), w, h) : null;
+  const layers = Math.max(1, Math.min(5, Math.ceil(anim.left / 6)));
   return (
     <>
-      <div className="deal-pile" style={{ left: pile.x - bw / 2, top: pile.y - bh / 2, width: bw, height: bh }} aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} style={{ transform: `translate(${-i * 1.5}px, ${-i * 1.5}px)` }}>
-            <CardBack small />
-          </span>
-        ))}
-      </div>
-      {f && to && (
-        <motion.div
-          key={f.key}
-          className="deal-packet"
-          style={{ left: -bw / 2, top: -bh / 2, width: bw, height: bh }}
-          initial={{ x: pile.x, y: pile.y, rotate: 0, scale: 0.9 }}
-          animate={{ x: to.x * 0.82, y: to.y * 0.82, rotate: (rel(f.to) % 2 ? 90 : 0) + 8, scale: 0.75 }}
-          transition={{ duration: (DEAL_TIMING.packet * 0.8) / 1000, ease: [0.3, 0.7, 0.4, 1] }}
-          aria-hidden="true"
-        >
-          {Array.from({ length: f.n }, (_, i) => (
-            <span key={i} style={{ transform: `translate(${(i - (f.n - 1) / 2) * 7}px, ${-i * 1.5}px) rotate(${(i - 1) * 6}deg)` }}>
+      {anim.left > 0 && (
+        <div className="deal-pile" style={{ left: pile.x - bw / 2, top: pile.y - bh / 2, width: bw, height: bh }} aria-hidden="true">
+          {Array.from({ length: layers }, (_, i) => (
+            <span key={i} style={{ transform: `translate(${-i * 1.2}px, ${-i * 1.2}px)` }}>
               <CardBack small />
             </span>
           ))}
-        </motion.div>
+        </div>
       )}
+      {anim.flying.map((f) => {
+        const r = rel(f.to);
+        const to = seatPoint(r, w, h);
+        // Mon paquet descend vers ma main ; ceux des autres vont jusqu'à leur place
+        const k = r === 0 ? 0.7 : 0.86;
+        const end = { x: to.x * k, y: to.y * k };
+        const mid = { x: pile.x + (end.x - pile.x) * 0.55, y: pile.y + (end.y - pile.y) * 0.55 - cw * 0.25 };
+        const turn = (r % 2 ? 90 : 0) + ((f.n % 2) * 2 - 1) * 6;
+        return (
+          <motion.div
+            key={f.key}
+            className="deal-packet"
+            style={{ left: -bw / 2, top: -bh / 2, width: bw, height: bh }}
+            initial={{ x: pile.x, y: pile.y, rotate: 0, scale: 1, opacity: 1 }}
+            animate={{
+              x: [pile.x, mid.x, end.x],
+              y: [pile.y, mid.y, end.y],
+              rotate: [0, turn * 0.6, turn],
+              scale: [1, 0.95, r === 0 ? 1.05 : 0.78],
+              opacity: [1, 1, 0],
+            }}
+            transition={{ duration: FLIGHT_MS / 1000, ease: [0.25, 0.8, 0.35, 1], times: [0, 0.55, 1], opacity: { duration: FLIGHT_MS / 1000, times: [0, 0.78, 1] } }}
+            aria-hidden="true"
+          >
+            {Array.from({ length: f.n }, (_, i) => (
+              <span key={i} style={{ transform: `translate(${(i - (f.n - 1) / 2) * 6}px, ${-i * 1.2}px) rotate(${(i - (f.n - 1) / 2) * 5}deg)` }}>
+                <CardBack small />
+              </span>
+            ))}
+          </motion.div>
+        );
+      })}
       <div className="deal-label" style={{ top: pile.y + bh / 2 + 10 }}>
         <span>Distribution</span>
         {pattern ? (

@@ -141,7 +141,8 @@ export type Action =
   | { type: 'contract'; value: number; trump: Trump }
   | { type: 'coinche' }
   | { type: 'surcoinche' }
-  | { type: 'play'; card: Card };
+  /** announce : au premier pli, déclarer ses annonces (oui par défaut). */
+  | { type: 'play'; card: Card; announce?: boolean };
 
 export const variantOf = (s: { config: GameConfig }): Variant => s.config.variant ?? 'belote';
 
@@ -316,7 +317,7 @@ export function auctionOptions(state: GameState, seat: Seat): AuctionOptions | n
 export function isValidActionShape(a: unknown): a is Action {
   if (!a || typeof a !== 'object') return false;
   const o = a as Record<string, unknown>;
-  if (o.type === 'play') return isCard(o.card);
+  if (o.type === 'play') return isCard(o.card) && (o.announce === undefined || typeof o.announce === 'boolean');
   if (o.type === 'pass' || o.type === 'coinche' || o.type === 'surcoinche') return true;
   if (o.type === 'contract') return typeof o.value === 'number' && CONTRACT_VALUES.includes(o.value) && isTrump(o.trump);
   if (o.type === 'bid') {
@@ -327,7 +328,7 @@ export function isValidActionShape(a: unknown): a is Action {
 }
 
 export function applyAction(state: GameState, seat: Seat, action: Action): void {
-  if (action.type === 'play') return playCard(state, seat, action.card);
+  if (action.type === 'play') return playCard(state, seat, action.card, action.announce !== false);
   if (state.phase === 'auction') return applyAuction(state, seat, action);
   if (action.type === 'pass') return applyBid(state, seat, { type: 'bid', take: false });
   if (action.type === 'bid') return applyBid(state, seat, action);
@@ -388,9 +389,10 @@ function startPlay(state: GameState) {
   state.phase = 'playing';
   state.leader = nextSeat(state.dealer);
   state.turn = state.leader;
+  // Annonces possibles : chacun choisit de les déclarer (ou non) en posant sa première carte
   state.declarations = [];
   for (let s = 0; s < 4; s++) state.declarations.push(...findDeclarations(state.hands[s]!, s));
-  state.declTeam = winningDeclTeam(state.declarations, c.trump, state.leader);
+  state.declTeam = null;
 }
 
 function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 'bid' }>) {
@@ -441,7 +443,7 @@ function applyBid(state: GameState, seat: Seat, action: Extract<Action, { type: 
   state.turn = state.leader;
 }
 
-function playCard(state: GameState, seat: Seat, card: Card) {
+function playCard(state: GameState, seat: Seat, card: Card, announce = true) {
   if (state.phase !== 'playing') throw new IllegalAction('Pas en phase de jeu');
   if (state.turn !== seat) throw new IllegalAction("Ce n'est pas votre tour");
   const hand = state.hands[seat]!;
@@ -450,10 +452,14 @@ function playCard(state: GameState, seat: Seat, card: Card) {
   hand.splice(hand.indexOf(card), 1);
   state.trick.push({ seat, card });
   const words: string[] = [];
-  // Coinche : on annonce en jouant sa première carte
+  // Coinche : on annonce (ou non, c'est au joueur de choisir) en jouant sa première carte
+  let declared = false;
   if (state.tricks.length === 0) {
     const mine = state.declarations.filter((d) => d.seat === seat);
-    if (mine.length) words.push(mine.map(declarationName).join(' + '));
+    if (mine.length && announce) {
+      words.push(mine.map(declarationName).join(' + '));
+      declared = true;
+    } else if (mine.length) state.declarations = state.declarations.filter((d) => d.seat !== seat);
   }
   if (seat === state.beloteSeat && suitOf(card) === state.trump && (rankOf(card) === 'K' || rankOf(card) === 'Q')) {
     state.beloteCount += 1;
@@ -461,10 +467,11 @@ function playCard(state: GameState, seat: Seat, card: Card) {
   }
   if (words.length) {
     state.callSeq += 1;
-    const decl = state.tricks.length === 0 && state.declarations.some((d) => d.seat === seat);
-    state.lastCall = { seat, word: words.join(' · '), seq: state.callSeq, decl };
+    state.lastCall = { seat, word: words.join(' · '), seq: state.callSeq, decl: declared };
   }
   if (state.trick.length === 4) {
+    // Fin du premier pli : on compare les annonces réellement faites
+    if (state.tricks.length === 0) state.declTeam = winningDeclTeam(state.declarations, state.trump!, state.leader);
     state.trickWinner = state.trick[trickWinnerIndex(state.trick, state.trump!)]!.seat;
     state.turn = state.trickWinner;
     state.phase = 'trickEnd';
@@ -725,6 +732,8 @@ export interface PlayerView {
   declarations: Declaration[];
   /** Équipe dont les annonces comptent (connue à la fin du premier pli). */
   declTeam: Team | null;
+  /** Mes annonces possibles, tant que je n'ai pas posé ma première carte. */
+  myDeclarations: Declaration[];
   scores: [number, number];
   target: number;
   litigePot: number;
@@ -766,7 +775,11 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     lastCall: state.lastCall,
     deal: { ...state.deal, packets: state.deal.packets.slice() },
     declarations: revealedDeclarations(state),
-    declTeam: state.tricks.length > 0 || state.phase === 'handEnd' ? state.declTeam : null,
+    declTeam: state.tricks.length > 0 || state.phase === 'handEnd' || state.phase === 'trickEnd' ? state.declTeam : null,
+    myDeclarations:
+      seat !== null && state.phase === 'playing' && state.tricks.length === 0 && !state.trick.some((t) => t.seat === seat)
+        ? state.declarations.filter((d) => d.seat === seat)
+        : [],
     scores: [...state.scores] as [number, number],
     target: state.config.targetScore,
     litigePot: state.litigePot,
@@ -786,7 +799,7 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
 function revealedDeclarations(state: GameState): Declaration[] {
   if (!state.declarations.length) return [];
   const hide = (d: Declaration): Declaration => ({ ...d, cards: [], suit: null });
-  if (state.tricks.length > 0 || state.phase === 'handEnd' || state.phase === 'gameOver') {
+  if (state.tricks.length > 0 || state.phase === 'trickEnd' || state.phase === 'handEnd' || state.phase === 'gameOver') {
     return state.declarations.map((d) => (teamOf(d.seat) === state.declTeam ? { ...d, cards: d.cards.slice() } : hide(d)));
   }
   const played = new Set(state.trick.map((t) => t.seat));

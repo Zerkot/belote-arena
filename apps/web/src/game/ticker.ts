@@ -15,6 +15,8 @@ export function useTicker(view: PlayerView, meta: RoomMeta): { key: string; text
     let text: string | null = null;
     if (!p || p.handNumber !== view.handNumber) {
       text = `Donne ${view.handNumber} · ${who(meta, view.dealer)} ${verb(view.dealer, 'distribues', 'distribue')}`;
+    } else if (view.phase === 'playing' && p.phase !== 'playing' && p.phase !== 'trickEnd') {
+      text = `${who(meta, view.leader)} ${verb(view.leader, 'entames', 'entame')}`;
     } else if (view.auction.length > p.auction.length) {
       const b = view.auction[view.auction.length - 1]!;
       const n = who(meta, b.seat);
@@ -34,8 +36,6 @@ export function useTicker(view: PlayerView, meta: RoomMeta): { key: string; text
       let pts = view.trick.reduce((s, c) => s + cardPoints(c.card, view.trump), 0);
       if (view.tricks.length === 7) pts += 10;
       text = `Pli pour ${who(meta, view.trickWinner).replace(/^Tu$/, 'toi')} (+${pts})`;
-    } else if (view.phase === 'playing' && p.phase !== 'playing' && p.phase !== 'trickEnd') {
-      text = `${who(meta, view.leader)} ${verb(view.leader, 'entames', 'entame')}`;
     }
     if (text) setT({ key: `${view.handNumber}-${view.auction.length}-${view.bids.length}-${view.tricks.length}-${view.trick.length}-${view.declTeam}`, text });
   });

@@ -2,13 +2,12 @@
 // Aucun visuel tiers : tout est généré ici.
 import { Card, Rank, Suit, rankOf, suitOf } from '@belote/engine';
 
-export type DeckStyle = 'classique' | 'quatre' | 'epure';
+export type DeckStyle = 'classique' | 'epure';
 export type BackColor = 'bordeaux' | 'bleu' | 'vert';
 
 export const DECK_STYLES: { id: DeckStyle; name: string; blurb: string }[] = [
   { id: 'classique', name: 'Classique', blurb: 'Figures dessinées, enseignes traditionnelles' },
-  { id: 'quatre', name: '4 couleurs', blurb: 'Carreau bleu, trèfle vert : lisible au premier coup d’œil' },
-  { id: 'epure', name: 'Épuré', blurb: 'Minimaliste, gros index' },
+  { id: 'epure', name: 'Épuré', blurb: 'Minimaliste, gros index, sans dessin' },
 ];
 export const BACK_COLORS: { id: BackColor; name: string; a: string; b: string }[] = [
   { id: 'bordeaux', name: 'Bordeaux', a: '#a31f33', b: '#c22f44' },
@@ -22,7 +21,7 @@ const CX = W / 2;
 const CY = H / 2;
 
 const INK = { S: '#151515', H: '#c8102e', D: '#c8102e', C: '#151515' } as const;
-const INK4 = { S: '#151515', H: '#d0021b', D: '#1a5fd0', C: '#14883a' } as const;
+export const INK4 = { S: '#151515', H: '#d0021b', D: '#1a5fd0', C: '#14883a' } as const;
 
 // Enseignes dessinées dans une boîte 100×100 centrée en (50, 50)
 const SUIT_PATH: Record<Suit, string> = {
@@ -314,18 +313,18 @@ function ace(s: Suit, ink: string) {
 
 const cache = new Map<string, string>();
 
-export function cardSvg(card: Card, style: Exclude<DeckStyle, 'epure'>): string {
-  const key = `${style}:${card}`;
+export function cardSvg(card: Card, four: boolean): string {
+  const key = `${four ? 4 : 2}:${card}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const r = rankOf(card);
   const s = suitOf(card);
-  const ink = (style === 'quatre' ? INK4 : INK)[s];
+  const ink = (four ? INK4 : INK)[s];
   let body: string;
   if (r === 'A') body = ace(s, ink);
   else if (r === 'J' || r === 'Q' || r === 'K') body = court(r, s, ink);
   else body = LAYOUT[r]!.map(([c, y]) => pip(s, COLS[c]!, y, 36, ink, y > CY)).join('');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="none"><rect width="${W}" height="${H}" rx="14" fill="#fffdf7"/>${body}${corners(r, s, ink, style === 'quatre')}</svg>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="none"><rect width="${W}" height="${H}" rx="14" fill="#fffdf7"/>${body}${corners(r, s, ink, true)}</svg>`;
   cache.set(key, svg);
   return svg;
 }

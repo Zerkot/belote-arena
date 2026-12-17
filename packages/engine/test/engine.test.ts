@@ -429,6 +429,24 @@ describe('coinche : annonces', () => {
     }
     throw new Error('aucune annonce trouvée');
   });
+  it("un joueur peut choisir de ne pas annoncer", () => {
+    for (let seed = 1; seed < 400; seed++) {
+      const g = coincheGame(seed, 3);
+      applyAction(g, 0, { type: 'contract', value: 80, trump: 'H' });
+      for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
+      if (!g.declarations.some((x) => x.seat === 1)) continue;
+      expect(viewFor(g, 1).myDeclarations.length).toBeGreaterThan(0);
+      expect(viewFor(g, 2).myDeclarations.some((x) => x.seat === 1)).toBe(false);
+      applyAction(g, 0, { type: 'play', card: viewFor(g, 0).legal[0]!, announce: false });
+      applyAction(g, 1, { type: 'play', card: viewFor(g, 1).legal[0]!, announce: false });
+      expect(g.declarations.some((x) => x.seat === 1 || x.seat === 0)).toBe(false);
+      expect(viewFor(g, 1).myDeclarations).toHaveLength(0);
+      for (const s of [2, 3]) applyAction(g, s, { type: 'play', card: viewFor(g, s).legal[0]! });
+      expect(g.declTeam === null || g.declTeam === 1).toBe(true);
+      return;
+    }
+    throw new Error('aucune annonce trouvée');
+  });
   it('distribution 3-2-3, 3-3-2 ou 2-3-3 : 12 paquets', () => {
     const seen = new Set<string>();
     for (let seed = 0; seed < 30; seed++) {

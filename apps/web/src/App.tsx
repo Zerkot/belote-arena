@@ -44,30 +44,36 @@ export function App() {
   const best = session?.ratings.slice().sort((a, b) => b.games - a.games)[0];
   return (
     <div className="app">
-      <nav className="nav">
+      <nav className="nav" aria-label="Navigation principale">
         <button className="brand" onClick={() => go('home')} aria-label="Accueil">
           <span className="logo" aria-hidden="true">
             <i>♠</i>
             <i className="red">♥</i>
           </span>
-          <span>Belote Arena</span>
+          <span className="brand-txt">
+            Belote<b>Arena</b>
+          </span>
         </button>
         <div className="nav-links">
           <button className={screen === 'home' ? 'on' : ''} onClick={() => go('home')}>
-            Jouer
+            <NavIcon k="play" />
+            <span>Jouer</span>
           </button>
           {!DEMO && (
             <button className={screen === 'leaderboard' ? 'on' : ''} onClick={() => go('leaderboard')}>
-              Classement
+              <NavIcon k="trophy" />
+              <span>Classement</span>
             </button>
           )}
           <button className={screen === 'profile' ? 'on' : ''} onClick={() => go('profile')}>
-            Profil
+            <NavIcon k="user" />
+            <span>Profil</span>
+          </button>
+          <button onClick={() => store.set({ settingsOpen: true })}>
+            <GearIcon />
+            <span>Réglages</span>
           </button>
         </div>
-        <button className="icon nav-gear" onClick={() => store.set({ settingsOpen: true })} aria-label="Style des cartes" title="Style des cartes">
-          <GearIcon />
-        </button>
         {!DEMO && (
           <div className="nav-user">
             {session ? (
@@ -88,23 +94,53 @@ export function App() {
                 )}
               </>
             ) : (
-              <button className="btn small gold" onClick={() => store.set({ authOpen: true })}>
-                Connexion
-              </button>
+              <>
+                <button className="btn small gold" onClick={() => store.set({ authOpen: true })}>
+                  S'inscrire
+                </button>
+                <button className="btn small ghost" onClick={() => store.set({ authOpen: true })}>
+                  Se connecter
+                </button>
+              </>
             )}
           </div>
         )}
       </nav>
-      {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : <Home />}
-      <footer className="foot band">
-        <span>Belote Arena · règles officielles de la belote classique · cote Glicko-2</span>
-      </footer>
+      <div className="app-main">
+        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : <Home />}
+        <footer className="foot band">
+          <span>Belote Arena · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
+        </footer>
+      </div>
       <QueueOverlay />
       <PrivateLobbyDialog />
       {authOpen && <AuthDialog />}
       {settings}
       <Toast toast={toast} />
     </div>
+  );
+}
+
+function NavIcon({ k }: { k: 'play' | 'trophy' | 'user' }) {
+  if (k === 'play')
+    return (
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <rect x="3.5" y="5" width="10" height="14" rx="2" transform="rotate(-10 8.5 12)" fill="none" stroke="currentColor" strokeWidth="2" />
+        <rect x="10.5" y="4" width="10" height="14" rx="2" transform="rotate(8 15.5 11)" fill="currentColor" />
+      </svg>
+    );
+  if (k === 'trophy')
+    return (
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M7 3h10v5a5 5 0 01-10 0zM12 13v4M8 21h8M9 17h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7 5H3.5a3.5 3.5 0 003.7 4M17 5h3.5a3.5 3.5 0 01-3.7 4" fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" fill="currentColor" />
+      <path d="M4 21a8 8 0 0116 0z" fill="currentColor" />
+    </svg>
   );
 }
 
