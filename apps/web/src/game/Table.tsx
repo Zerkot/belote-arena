@@ -108,6 +108,21 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
     }
   }, [myTurn, view.phase, view.trick.length, premove, mustChoose]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dernière carte : aucun choix possible, elle part toute seule.
+  const autoKey = useRef('');
+  useEffect(() => {
+    if (!myTurn || !playing || premove || mustChoose || view.hand.length !== 1) return;
+    const card = view.hand[0]!;
+    if (!view.legal.includes(card)) return;
+    const key = `${view.handNumber}-${card}`;
+    if (autoKey.current === key) return;
+    const t = setTimeout(() => {
+      autoKey.current = key;
+      play(card);
+    }, 380);
+    return () => clearTimeout(t);
+  }, [myTurn, playing, view.hand.length, view.legal.length, premove, mustChoose]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Sons
   const prevTrickLen = useRef(view.trick.length);
   useEffect(() => {
@@ -211,11 +226,10 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         {lastTrick && (
           <button className="last-pill" onClick={() => setShowLast(true)} title="Voir le dernier pli" aria-label="Dernier pli">
             <span className="lp-k">Dernier pli</span>
-            <span className="lp-cards">
+            <span className="lp-cards" aria-hidden="true">
               {lastTrick.cards.map((c) => (
-                <span key={c.card} className={`cg${c.seat === lastTrick.winner ? ' win' : ''}`}>
-                  <b>{RANK_LABEL[rankOf(c.card)]}</b>
-                  <SuitIcon suit={suitOf(c.card)} />
+                <span key={c.card} className={`lp-card${c.seat === lastTrick.winner ? ' win' : ''}`}>
+                  <CardFace card={c.card} />
                 </span>
               ))}
             </span>
@@ -813,10 +827,13 @@ function TurnBar({ deadline, total, offset }: { deadline: number; total: number;
 function Hand({
   view, premove, onCard, cw, w, h, visible, myTurn: turn,
 }: { view: PlayerView; premove: Card | null; onCard: (c: Card) => void; cw: number; w: number; h: number; visible: Set<Card> | null; myTurn: boolean }) {
-  const n = view.hand.length;
+  // Pendant la distribution, on n'étale que les cartes arrivées : l'éventail grandit depuis le centre.
+  const shown = visible ? view.hand.filter((c) => visible.has(c)) : view.hand;
+  const n = shown.length;
+  const total = view.hand.length;
   const myTurn = turn && view.phase === 'playing';
   const trump = isSuit(view.trump) ? view.trump : null;
-  const step = Math.min(cw * 0.8, (Math.min(w, 900) - 28 - cw) / Math.max(1, n - 1));
+  const step = Math.min(cw * 0.8, (Math.min(w, 900) - 28 - cw) / Math.max(1, total - 1));
   const dealtKey = useRef(view.handNumber);
   const dealing = dealtKey.current !== view.handNumber;
   useEffect(() => {
@@ -824,8 +841,7 @@ function Hand({
   });
   return (
     <div className="hand" style={{ width: n ? cw + step * (n - 1) : 0 }}>
-      {view.hand.map((c, i) => {
-        if (visible && !visible.has(c)) return null;
+      {shown.map((c, i) => {
         const legal = !myTurn || view.legal.includes(c);
         const mid = (n - 1) / 2;
         const off = i - mid;

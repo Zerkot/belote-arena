@@ -30,7 +30,9 @@ export interface Flight {
 }
 
 /** Durée de vol d'un paquet : plus longue que l'intervalle entre deux paquets, les vols se chevauchent. */
-export const FLIGHT_MS = Math.round(DEAL_TIMING.packet * 1.75);
+export const FLIGHT_MS = Math.round(DEAL_TIMING.packet * 1.9);
+/** Moment (fraction du vol) où le paquet se pose et où les cartes apparaissent chez le joueur. */
+const LAND = 0.84;
 
 /** Une donne est « fraîche » tant que personne n'a encore parlé / joué. */
 function isFresh(v: PlayerView) {
@@ -90,7 +92,7 @@ export function useDealAnimation(view: PlayerView): DealAnim {
           if (p.seat === me) mine += p.n;
           playCardSound();
           setAnim((a) => ({ ...a, counts: counts.slice(), myVisible: visible() }));
-        }, t + FLIGHT_MS * 0.78),
+        }, t + FLIGHT_MS * LAND),
         setTimeout(() => setAnim((a) => ({ ...a, flying: a.flying.filter((x) => x.key !== key) })), t + FLIGHT_MS),
       );
     });
@@ -142,22 +144,24 @@ export function DealLayer({ anim, view, rel, w, h, cw }: { anim: DealAnim; view:
         // Mon paquet descend vers ma main ; ceux des autres vont jusqu'à leur place
         const k = r === 0 ? 0.7 : 0.86;
         const end = { x: to.x * k, y: to.y * k };
-        const mid = { x: pile.x + (end.x - pile.x) * 0.55, y: pile.y + (end.y - pile.y) * 0.55 - cw * 0.25 };
         const turn = (r % 2 ? 90 : 0) + ((f.n % 2) * 2 - 1) * 6;
+        const d = FLIGHT_MS / 1000;
+        // Un seul segment par propriété (pas d'étape au milieu, donc pas d'à-coup) ;
+        // x et y n'ont pas la même courbe, ce qui donne une trajectoire en arc.
         return (
           <motion.div
             key={f.key}
             className="deal-packet"
             style={{ left: -bw / 2, top: -bh / 2, width: bw, height: bh }}
             initial={{ x: pile.x, y: pile.y, rotate: 0, scale: 1, opacity: 1 }}
-            animate={{
-              x: [pile.x, mid.x, end.x],
-              y: [pile.y, mid.y, end.y],
-              rotate: [0, turn * 0.6, turn],
-              scale: [1, 0.95, r === 0 ? 1.05 : 0.78],
-              opacity: [1, 1, 0],
+            animate={{ x: end.x, y: end.y, rotate: turn, scale: r === 0 ? 1.04 : 0.8, opacity: [1, 1, 0] }}
+            transition={{
+              x: { duration: d, ease: [0.22, 0.75, 0.3, 1] },
+              y: { duration: d, ease: [0.38, 0.4, 0.25, 1] },
+              rotate: { duration: d, ease: [0.3, 0.6, 0.3, 1] },
+              scale: { duration: d, ease: 'easeInOut' },
+              opacity: { duration: d, times: [0, LAND, 1], ease: 'linear' },
             }}
-            transition={{ duration: FLIGHT_MS / 1000, ease: [0.25, 0.8, 0.35, 1], times: [0, 0.55, 1], opacity: { duration: FLIGHT_MS / 1000, times: [0, 0.78, 1] } }}
             aria-hidden="true"
           >
             {Array.from({ length: f.n }, (_, i) => (
