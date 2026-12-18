@@ -2146,9 +2146,9 @@ table.lb {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  min-width: min(420px, 100%);
+  min-width: min(300px, 100%);
   max-width: 640px;
-  padding: 26px 30px 16px;
+  padding: 22px 34px 24px;
   border-radius: 26px;
   background: linear-gradient(180deg, #2b2926, #21201d);
   border: 2px solid var(--gold);
@@ -2159,17 +2159,9 @@ table.lb {
   border-color: #ff8a95;
   box-shadow: 0 0 0 6px rgba(255, 138, 149, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6);
 }
-.announce-kicker {
-  font: 800 13px var(--ui);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.announce-box.theirs .announce-kicker {
-  color: #ff8a95;
-}
 .announce-who {
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 700;
   color: var(--ink);
 }
 .announce-word {
@@ -2180,11 +2172,6 @@ table.lb {
 .announce-box.theirs .announce-word {
   color: #ffd0d5;
   text-shadow: 0 4px 24px rgba(255, 138, 149, 0.35);
-}
-.announce-pts {
-  font: 700 20px var(--ui);
-  color: var(--ink);
-  opacity: 0.9;
 }
 .announce-sets {
   display: flex;
@@ -2209,19 +2196,6 @@ table.lb {
   width: 62px;
   height: 88px;
   margin: 0 -8px;
-}
-.announce-lost {
-  margin-top: 6px;
-  font-size: 13px;
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: rgba(255, 255, 255, 0.35);
-}
-.announce .tap {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--muted);
-  opacity: 0.7;
 }
 @media (max-width: 560px) {
   .announce-cards {
@@ -3217,6 +3191,11 @@ input {
 .ts-list .cards {
   display: flex;
   gap: 8px;
+}
+.ts-hidden {
+  color: #6f6d6a;
+  font-size: 12px;
+  font-style: italic;
 }
 .cg {
   display: inline-flex;

@@ -745,7 +745,12 @@ export interface PlayerView {
   auctionOptions: AuctionOptions | null;
 }
 
-export function viewFor(state: GameState, seat: Seat | null): PlayerView {
+/**
+ * Ce qu'un joueur a le droit de voir. Règle du jeu : on peut regarder le dernier pli ramassé,
+ * pas les précédents ; de ceux-là, on ne garde que le gagnant et les points.
+ * `history` (réservé à l'IA, qui « compte les cartes » de tête comme un bon joueur) donne tous les plis.
+ */
+export function viewFor(state: GameState, seat: Seat | null, opts: { history?: boolean } = {}): PlayerView {
   const bidding = state.phase === 'bidding1' || state.phase === 'bidding2';
   const variant = variantOf(state);
   const showTurned = bidding || (state.phase === 'handEnd' && !!state.lastResult?.allPassed);
@@ -770,7 +775,7 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     leader: state.leader,
     trick: state.trick.slice(),
     trickWinner: state.trickWinner,
-    tricks: state.tricks.map((t) => ({ ...t, cards: t.cards.slice() })),
+    tricks: state.tricks.map((t, i) => ({ ...t, cards: opts.history || i === state.tricks.length - 1 ? t.cards.slice() : [] })),
     tricksWon,
     lastCall: state.lastCall,
     deal: { ...state.deal, packets: state.deal.packets.slice() },

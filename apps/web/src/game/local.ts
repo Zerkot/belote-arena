@@ -128,7 +128,7 @@ export class LocalGame implements GameSource {
     if (actor !== 0) {
       const d = T.botMin + Math.random() * (T.botMax - T.botMin);
       this.timer = setTimeout(() => {
-        applyAction(this.state, actor, botAction(viewFor(this.state, actor), this.level));
+        applyAction(this.state, actor, botAction(viewFor(this.state, actor, { history: true }), this.level));
         this.step();
       }, d);
     }

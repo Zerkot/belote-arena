@@ -1,5 +1,5 @@
 // Annonces en plein écran : « Josette annonce : CINQUANTE », puis à la fin du premier pli
-// « Annonces pour nous » avec les cartes montrées.
+// « Pour nous +20 » avec les cartes montrées. Le moins de texte possible.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ANNOUNCE_TIMING, Card, Declaration, PlayerView, RoomMeta, Team, declarationName, teamOf } from '@belote/engine';
@@ -71,28 +71,23 @@ export function AnnounceOverlay({ view, meta }: { view: PlayerView; meta: RoomMe
             exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 22 }}
           >
+            {/* Le strict minimum : qui, et quoi. Pas de phrase à lire en plein jeu. */}
             {shown.type === 'declare' ? (
               <>
-                <span className="announce-kicker">Annonce</span>
-                <span className="announce-who">{name(meta, shown.seat)} {shown.seat === meta.mySeat ? 'annonces' : 'annonce'}</span>
+                <span className="announce-who">{name(meta, shown.seat) === 'Tu' ? 'Toi' : name(meta, shown.seat)}</span>
                 {shown.decls.map((d, i) => (
                   <motion.b key={i} className="announce-word" initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12 + i * 0.15 }}>
                     {declarationName(d)}
                   </motion.b>
                 ))}
-                <span className="announce-pts">{shown.decls.reduce((t, d) => t + d.value, 0)} points</span>
               </>
             ) : (
               <>
-                <span className="announce-kicker">Fin du premier pli</span>
-                <span className="announce-who">Les annonces comptent pour {shown.team === myTeam ? 'nous' : 'eux'}</span>
+                <span className="announce-who">{shown.team === myTeam ? 'Pour nous' : 'Pour eux'}</span>
                 <b className="announce-word">+{shown.decls.reduce((t, d) => t + d.value, 0)}</b>
                 <div className="announce-sets">
                   {shown.decls.map((d, i) => (
                     <div key={i} className="announce-set">
-                      <span>
-                        {name(meta, d.seat)} · {declarationName(d)} ({d.value})
-                      </span>
                       <div className="announce-cards">
                         {d.cards.map((c: Card, k) => (
                           <motion.div key={c} className="announce-card" initial={{ y: 40, opacity: 0, rotate: -8 }} animate={{ y: 0, opacity: 1, rotate: (k - (d.cards.length - 1) / 2) * 4 }} transition={{ delay: 0.15 + i * 0.2 + k * 0.07 }}>
@@ -100,17 +95,12 @@ export function AnnounceOverlay({ view, meta }: { view: PlayerView; meta: RoomMe
                           </motion.div>
                         ))}
                       </div>
+                      <span>{name(meta, d.seat) === 'Tu' ? 'Toi' : name(meta, d.seat)}</span>
                     </div>
                   ))}
                 </div>
-                {shown.losers.length > 0 && (
-                  <span className="announce-lost">
-                    Ne compte pas : {shown.losers.map((d) => `${declarationName(d)} (${name(meta, d.seat)})`).join(', ')}
-                  </span>
-                )}
               </>
             )}
-            <span className="tap">Toucher pour fermer</span>
           </motion.div>
         </motion.div>
       )}

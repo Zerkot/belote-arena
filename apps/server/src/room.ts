@@ -130,7 +130,7 @@ export class GameRoom {
   private autoPlay(seat: number, level: BotLevel) {
     if (this.finished || actorToPlay(this.state) !== seat) return;
     try {
-      const action = botAction(viewFor(this.state, seat), level);
+      const action = botAction(viewFor(this.state, seat, { history: true }), level);
       applyAction(this.state, seat, action);
     } catch (e) {
       console.error('[room] erreur IA, carte de secours', e);

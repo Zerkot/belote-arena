@@ -30,7 +30,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 **La fluidité**
 - **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or), ou *Épuré*. **4 couleurs** par défaut (pique noir, cœur rouge, carreau bleu, trèfle vert) pour ne plus confondre pique/trèfle et cœur/carreau, ou rouge et noir classique. Les boutons d'enchères et le contrat affichent aussi le nom de la couleur. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
 - **Points de la donne en direct** (« Nous 69 · Eux 24 ») et, en coinche, ce qu'il manque au preneur pour faire son contrat.
-- **Récap du dernier pli** discret en haut de la table : les 4 cartes en miniature posées en losange, chacune du côté du joueur qui l'a jouée (toi en bas, ton partenaire en haut), la gagnante encadrée d'or, le gagnant et les points. Un toucher ouvre le détail.
+- **Récap du dernier pli** discret en haut de la table : les 4 cartes en miniature posées en losange, chacune du côté du joueur qui l'a jouée (toi en bas, ton partenaire en haut), la gagnante encadrée d'or, le gagnant et les points. Un toucher ouvre le détail. Comme dans les règles, **seul le dernier pli se regarde** : le serveur n'envoie plus les cartes des plis précédents (on garde le gagnant et les points).
 - **Dernière carte jouée automatiquement** : il n'y a plus le choix, elle part toute seule dès que c'est ton tour.
 - Atouts mis en surbrillance dans la main et dans le pli. Un fil d'événements dit ce qui vient de se passer (« Marcel annonce 90 ♠ », « Pli pour Josette (+24) », « Annonces pour nous : Tierce (+20) »).
 - Cartes animées (motion) : la carte part de ta main vers le pli, les plis sont ramassés vers le gagnant, les donnes sont distribuées.
@@ -45,7 +45,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - Le jeu tourne dans le sens des aiguilles d'une montre : après toi, c'est le joueur à ta gauche.
 
 **La sécurité**
-- Le serveur fait autorité : un client ne reçoit **que sa propre main**, et toutes les actions sont validées côté serveur.
+- Le serveur fait autorité : un client ne reçoit **que sa propre main** et le dernier pli (jamais les plis d'avant), et toutes les actions sont validées côté serveur.
 - Les donnes sont tirées avec un aléa cryptographique (`crypto.randomInt`) : impossible de prédire le paquet.
 - Mots de passe hachés avec scrypt, jetons signés HMAC, limitation des tentatives de connexion.
 

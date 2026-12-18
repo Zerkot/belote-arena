@@ -506,7 +506,9 @@ function SidePanel({ view, meta, me }: { view: PlayerView; meta: RoomMeta; me: n
         {rows.map((r, i) => (
           <li key={i} className={`${r.winner === null ? 'live' : ''}${r.winner !== null && teamOf(r.winner) === myTeam ? ' ours' : ''}`}>
             <span className="n">{i + 1}.</span>
-            <span className="cards">
+            <span className={`cards${r.cards.length ? '' : ' hidden'}`}>
+              {/* Règle : les plis d'avant le dernier ne se regardent plus */}
+              {!r.cards.length && <span className="ts-hidden" title="On ne peut regarder que le dernier pli">ramassé</span>}
               {r.cards.map((c) => (
                 <span key={c.card} className={`cg${r.winner === c.seat ? ' win' : ''}`} title={`${name(c.seat)} : ${cardName(c.card)}`}>
                   <b>{RANK_LABEL[rankOf(c.card)]}</b>

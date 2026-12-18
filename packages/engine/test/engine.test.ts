@@ -458,3 +458,26 @@ describe('coinche : annonces', () => {
     expect(seen.size).toBe(3);
   });
 });
+
+describe('dernier pli', () => {
+  it("on ne voit que le dernier pli ramassé, pas les précédents (l'IA, elle, garde sa mémoire)", () => {
+    const g = coincheGame(5, 3);
+    const rng = seededRng(2);
+    applyAction(g, 0, { type: 'contract', value: 80, trump: 'H' });
+    for (const s of [1, 2, 3]) applyAction(g, s, { type: 'pass' });
+    let guard = 0;
+    while (g.tricks.length < 3 && guard++ < 200) {
+      const actor = actorToPlay(g);
+      if (actor === null) advance(g, rng);
+      else applyAction(g, actor, botAction(viewFor(g, actor, { history: true }), 'normal', rng));
+    }
+    const v = viewFor(g, 0);
+    expect(v.tricks).toHaveLength(3);
+    expect(v.tricks[0]!.cards).toEqual([]);
+    expect(v.tricks[1]!.cards).toEqual([]);
+    expect(v.tricks[2]!.cards).toHaveLength(4);
+    // gagnant et points restent connus (le score de la donne en dépend)
+    expect(v.tricks.every((t) => t.points === g.tricks[v.tricks.indexOf(t)]!.points)).toBe(true);
+    expect(viewFor(g, 0, { history: true }).tricks.every((t) => t.cards.length === 4)).toBe(true);
+  });
+});
