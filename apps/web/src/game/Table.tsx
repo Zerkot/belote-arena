@@ -226,13 +226,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
         {lastTrick && (
           <button className="last-pill" onClick={() => setShowLast(true)} title="Voir le dernier pli" aria-label="Dernier pli">
             <span className="lp-k">Dernier pli</span>
-            <span className="lp-cards" aria-hidden="true">
-              {lastTrick.cards.map((c) => (
-                <span key={c.card} className={`lp-card${c.seat === lastTrick.winner ? ' win' : ''}`}>
-                  <CardFace card={c.card} />
-                </span>
-              ))}
-            </span>
+            <TrickDiamond trick={lastTrick} rel={rel} cw={size.w < 560 ? 21 : 19} />
             <span className={`lp-w${teamOf(lastTrick.winner) === myTeam ? ' ours' : ''}`}>
               {lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +{lastTrick.points}
             </span>
@@ -382,7 +376,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
               {dealing
                 ? `${shortName(meta.players[view.dealer]?.name ?? '')} distribue…`
                 : myTurn && playing && mustChoose
-                  ? 'Annonce ou pas ? Choisis d’abord'
+                  ? 'Annonce ou pas ?'
                   : myTurn && playing
                   ? 'À toi de jouer'
                   : myTurn && bidding
@@ -414,15 +408,8 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
       )}
 
       {showLast && lastTrick && (
-        <Dialog onClose={() => setShowLast(false)} title={`Dernier pli · ${meta.players[lastTrick.winner]?.name} (${lastTrick.points} pts)`}>
-          <div className="last-trick">
-            {lastTrick.cards.map((c) => (
-              <div key={c.card} className="lt">
-                <CardFace card={c.card} />
-                <span>{shortName(meta.players[c.seat]?.name ?? '')}</span>
-              </div>
-            ))}
-          </div>
+        <Dialog onClose={() => setShowLast(false)} title={`Dernier pli · ${lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +${lastTrick.points}`}>
+          <TrickDiamond trick={lastTrick} rel={rel} cw={Math.min(80, Math.round(size.w * 0.2))} label={(seat) => (seat === me ? 'Toi' : shortName(meta.players[seat]?.name ?? ''))} />
         </Dialog>
       )}
 
@@ -870,6 +857,44 @@ function Hand({
   );
 }
 
+/**
+ * Un pli posé en losange, comme sur la table : chaque carte du côté du joueur qui l'a jouée
+ * (moi en bas, partenaire en haut, adversaires à gauche et à droite). La gagnante est encadrée d'or.
+ */
+function TrickDiamond({
+  trick, rel, cw, label,
+}: { trick: { cards: { seat: number; card: Card }[]; winner: number }; rel: (s: number) => number; cw: number; label?: (seat: number) => string }) {
+  const ch = Math.round(cw * 1.42);
+  const lh = label ? 16 : 0;
+  const ih = ch + lh;
+  // En croix, sans chevauchement : chaque index de coin reste lisible.
+  const gap = Math.max(2, Math.round(cw * 0.06));
+  const W = cw * 3 + gap * 2;
+  const H = ih * 2 + gap;
+  const pos = [
+    { left: (W - cw) / 2, top: H - ih }, // moi
+    { left: W - cw, top: (H - ih) / 2 }, // à droite
+    { left: (W - cw) / 2, top: 0 }, // en face
+    { left: 0, top: (H - ih) / 2 }, // à gauche
+  ];
+  return (
+    <span className={`trick-diamond${label ? ' labelled' : ''}`} style={{ width: W, height: H, ['--cw' as string]: `${cw}px` }} aria-hidden={label ? undefined : true}>
+      {trick.cards.map((c, i) => (
+        <span
+          key={c.card}
+          className={`td-card${c.seat === trick.winner ? ' win' : ''}`}
+          style={{ ...pos[rel(c.seat)], width: cw, zIndex: c.seat === trick.winner ? 9 : i + 1 }}
+        >
+          <span className="td-face" style={{ height: ch }}>
+            <CardFace card={c.card} />
+          </span>
+          {label && <span className="td-name">{label(c.seat)}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function DeclareChoice({
   decls, on, set, nudge, myTurn,
 }: { decls: import('@belote/engine').Declaration[]; on: boolean | null; set: (v: boolean) => void; nudge: number; myTurn: boolean }) {
@@ -883,18 +908,30 @@ function DeclareChoice({
       transition={{ type: 'spring', stiffness: 420, damping: 32, x: { duration: 0.4 } }}
       key={nudge}
       role="group"
-      aria-label="Tes annonces"
+      aria-label={`Tes annonces : ${decls.map(declarationName).join(', ')}, ${total} points`}
     >
-      <span className="dc-label">
-        Tu as : <b>{decls.map((d) => `${declarationName(d)} (${d.value})`).join(' + ')}</b>
-        <small>{on === null ? ' · choisis avant de jouer ta première carte' : on ? ' · sera annoncée avec ta première carte' : ' · ne sera pas annoncée'}</small>
-      </span>
-      <div className="seg" role="radiogroup">
-        <button role="radio" aria-checked={on === true} className={on === true ? 'on' : ''} onClick={() => set(true)}>
-          Annoncer {total}
+      <div className="dc-what">
+        {decls.map((d) => (
+          <div className="dc-decl" key={`${d.kind}-${d.top}-${d.suit}`}>
+            <span className="dc-cards" aria-hidden="true">
+              {d.cards.map((c) => (
+                <span key={c} className="dc-card">
+                  <CardFace card={c} />
+                </span>
+              ))}
+            </span>
+            <span className="dc-name">
+              {declarationName(d)} <b>+{d.value}</b>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="dc-btns" role="radiogroup" aria-label="Annoncer ?">
+        <button role="radio" aria-checked={on === true} className={`dc-yes${on === true ? ' on' : ''}`} onClick={() => set(true)}>
+          Annoncer
         </button>
-        <button role="radio" aria-checked={on === false} className={on === false ? 'on off' : ''} onClick={() => set(false)}>
-          Ne pas annoncer
+        <button role="radio" aria-checked={on === false} className={`dc-no${on === false ? ' on' : ''}`} onClick={() => set(false)}>
+          Non
         </button>
       </div>
     </motion.div>
@@ -941,36 +978,22 @@ function AuctionPanel({ view, meta, me, act }: { view: PlayerView; meta: RoomMet
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
     >
+      {/* Une seule ligne : qui a fait la dernière enchère, et laquelle */}
       <div className={`auction-last${c ? (teamOf(c.seat) === teamOf(me) ? ' ours' : ' theirs') : ''}`}>
         {c ? (
           <>
-            <span className="al-k">Dernière enchère</span>
-            <span className="al-v">
-              <b>{name(c.seat)}</b>
-              {role(c.seat) && <small> ({role(c.seat)})</small>} : <b>{contractLabel(c.value)}</b> <TrumpIcon trump={c.trump} named />
-              {c.coinche > 1 && <em className="coinche-tag">{c.coinche === 2 ? 'coinché' : 'surcoinché'}</em>}
+            <span className="al-who">
+              {name(c.seat)}
+              {role(c.seat) && <em>{role(c.seat)}</em>}
             </span>
+            <b>{contractLabel(c.value)}</b>
+            <TrumpIcon trump={c.trump} named />
+            {c.coinche > 1 && <em className="coinche-tag">{c.coinche === 2 ? 'coinché' : 'surcoinché'}</em>}
           </>
         ) : (
-          <span className="al-v">Personne n'a encore annoncé : à toi d'ouvrir ou de passer</span>
+          <span className="al-none">Personne n'a encore parlé</span>
         )}
       </div>
-      {view.auction.length > 0 && (
-        <ol className="auction-hist" aria-label="Enchères de la donne">
-          {view.auction.map((b, i) => (
-            <li key={i} className={b.kind}>
-              <span>{name(b.seat)}</span>
-              {b.kind === 'bid' ? (
-                <b>
-                  {contractLabel(b.value!)} <TrumpIcon trump={b.trump!} />
-                </b>
-              ) : (
-                <b>{auctionWord(b)}</b>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
       {o.canSurcoinche ? (
         <p className="auction-note">
           Ton contrat <b>{contractLabel(c!.value)}</b> <TrumpIcon trump={c!.trump} /> est coinché !

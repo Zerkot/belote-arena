@@ -24,9 +24,13 @@ const CARRE_ORDER: readonly Rank[] = ['Q', 'K', 'T', 'A', '9', 'J'];
 
 const RANK_NAME: Record<Rank, string> = { '7': '7', '8': '8', '9': '9', T: '10', J: 'valets', Q: 'dames', K: 'rois', A: 'as' };
 
+const HEIGHT: Record<Rank, string> = { '7': 'au 7', '8': 'au 8', '9': 'au 9', T: 'au 10', J: 'au valet', Q: 'à la dame', K: 'au roi', A: "à l'as" };
+
+/** « Tierce au roi », « Cinquante à la dame »… La hauteur n'est donnée que si les cartes sont connues. */
 export function declarationName(d: Declaration): string {
   if (d.kind === 'carre') return d.top === 'A' ? "Carré d'as" : `Carré de ${RANK_NAME[d.top]}`;
-  return d.kind === 'tierce' ? 'Tierce' : d.kind === 'cinquante' ? 'Cinquante' : 'Cent';
+  const base = d.kind === 'tierce' ? 'Tierce' : d.kind === 'cinquante' ? 'Cinquante' : 'Cent';
+  return d.cards.length ? `${base} ${HEIGHT[d.top]}` : base;
 }
 
 /** Toutes les annonces d'une main de 8 cartes. Une carte peut servir à une suite et à un carré. */

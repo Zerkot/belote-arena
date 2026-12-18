@@ -948,26 +948,6 @@ input {
   border: 1px solid #ff707055;
   z-index: 30;
 }
-.last-trick {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  flex-wrap: wrap;
-  --cw: 70px;
-}
-.lt {
-  width: 70px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.lt .card {
-  height: 100px;
-}
-
 /* fin de partie */
 .overlay {
   position: fixed;
@@ -3090,42 +3070,6 @@ input {
   color: #fff;
 }
 
-/* choix d'annoncer */
-.declare-choice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 14px;
-  width: min(100%, 640px);
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #262421;
-  border-left: 4px solid #f7d046;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  z-index: 6;
-}
-.dc-label {
-  font-size: 14px;
-}
-.dc-label b {
-  color: #f7d046;
-}
-.dc-label small {
-  color: #989795;
-}
-.declare-choice .seg button {
-  min-height: 34px;
-  font-size: 14px;
-}
-.declare-choice .seg button.on {
-  background: var(--green);
-  color: #fff;
-}
-.declare-choice .seg button.on.off {
-  background: var(--btn2-hi);
-}
-
 /* panneau latéral façon liste de coups */
 .t-side {
   display: flex;
@@ -3474,13 +3418,6 @@ input {
   .suit-choices.six {
     width: 100%;
   }
-  .declare-choice {
-    padding: 6px 8px;
-    gap: 6px;
-  }
-  .declare-choice .dc-label small {
-    display: none;
-  }
 }
 .variant-switch button.on {
   color: #fff;
@@ -3588,30 +3525,48 @@ input {
   letter-spacing: 0.04em;
   color: #8b8987;
 }
-.lp-cards {
-  --cw: 32px;
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 3px;
-  padding: 4px 0 2px;
+/* pli en losange */
+.trick-diamond {
+  position: relative;
+  display: inline-block;
+  flex: none;
 }
-.lp-card {
+.td-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.td-face {
   display: block;
-  width: var(--cw);
-  height: calc(var(--cw) * 1.42);
-  border-radius: 3px;
-  transition: transform 0.15s;
+  width: 100%;
 }
-.lp-card .card {
-  border-radius: 3px;
+.td-face .card {
+  border-radius: calc(var(--cw) * 0.1);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
-.lp-card.win {
-  transform: translateY(-3px);
-  z-index: 1;
-}
-.lp-card.win .card {
+.td-card.win .td-face .card {
   box-shadow: 0 0 0 2px #f7d046, 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.td-name {
+  max-width: calc(var(--cw) * 1.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  color: #c8c7c5;
+}
+.td-card.win .td-name {
+  color: #f7d046;
+  font-weight: 700;
+}
+.trick-diamond.labelled {
+  display: block;
+  margin: 4px auto 0;
+}
+.last-pill .trick-diamond {
+  margin: 2px 0;
 }
 .lp-w {
   color: #c8c7c5;
@@ -3629,9 +3584,6 @@ input {
     width: 100%;
     justify-content: center;
     padding: 2px 8px;
-  }
-  .lp-cards {
-    --cw: 34px;
   }
   .tactions > .icon:first-child {
     display: none;
@@ -3711,82 +3663,128 @@ input {
 /* ---------------------------------------------------------------- enchères : qui a annoncé quoi */
 .auction-last {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: #1e1d1a;
-  text-align: center;
-  font-size: 15px;
-}
-.auction-last.ours {
-  box-shadow: inset 3px 0 0 var(--green);
-}
-.auction-last.theirs {
-  box-shadow: inset 3px 0 0 #e0703c;
-}
-.al-k {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #8b8987;
-}
-.al-v small {
-  color: #989795;
-}
-.auction-hist {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 58px;
-  overflow-y: auto;
-}
-.auction-hist li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #3c3a37;
-  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
   color: #c8c7c5;
 }
-.auction-hist li b {
+.auction-last b {
+  color: #fff;
+  font-size: 17px;
+}
+.al-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
   color: #fff;
 }
-.auction-hist li.pass b {
-  color: #8b8987;
-  font-weight: 600;
+.al-who em {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
-.auction-hist li.coinche,
-.auction-hist li.surcoinche {
-  background: #7a2a2d;
+.auction-last.ours .al-who em {
+  background: rgba(129, 182, 76, 0.22);
+  color: var(--green);
 }
-.auction-hist li:last-child {
-  outline: 1px solid rgba(255, 255, 255, 0.35);
+.auction-last.theirs .al-who em {
+  background: rgba(224, 112, 60, 0.2);
+  color: #f0956a;
+}
+.al-none {
+  color: #989795;
 }
 .bidpanel.auction {
   gap: 8px;
 }
 
 /* ---------------------------------------------------------------- annonce : choix obligatoire */
-.declare-choice.pending {
-  border-left-color: #e0703c;
+.declare-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  width: max-content;
+  max-width: min(calc(100% - 20px), 560px);
+  padding: 8px 10px 8px 12px;
+  border-radius: 10px;
+  background: #262421;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  z-index: 6;
 }
 .declare-choice.urgent {
-  box-shadow: 0 0 0 2px #f7d046, 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 2px #f7d046, 0 6px 18px rgba(0, 0, 0, 0.4);
 }
-.declare-choice.pending .seg button {
-  color: #fff;
+.dc-what {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+}
+.dc-decl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-cards {
+  --cw: 26px;
+  display: inline-flex;
+}
+.dc-card {
+  display: block;
+  width: var(--cw);
+  height: calc(var(--cw) * 1.42);
+}
+.dc-card + .dc-card {
+  margin-left: -9px;
+}
+.dc-card .card {
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.dc-name {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dc-name b {
+  color: #f7d046;
+}
+.dc-btns {
+  display: flex;
+  gap: 6px;
+}
+.dc-btns button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
   background: var(--btn2);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
 }
-.declare-choice.pending .seg button:hover {
+.dc-btns button:hover {
   background: var(--btn2-hi);
+}
+.dc-btns .dc-yes.on {
+  background: var(--green);
+  box-shadow: 0 3px 0 var(--green-lo);
+}
+.dc-btns .dc-no.on {
+  background: #5a5855;
+}
+.declare-choice:not(.pending) .dc-btns button:not(.on) {
+  opacity: 0.55;
 }
 
 /* ---------------------------------------------------------------- amis */
