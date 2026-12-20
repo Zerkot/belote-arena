@@ -223,15 +223,21 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
             {kindLabel(meta)} · {VARIANT_NAME[MODES[meta.mode].variant]} {MODES[meta.mode].name}
           </span>
         </div>
-        {lastTrick && (
-          <button className="last-pill" onClick={() => setShowLast(true)} title="Voir le dernier pli" aria-label="Dernier pli">
-            <span className="lp-k">Dernier pli</span>
-            <TrickDiamond trick={lastTrick} rel={rel} cw={size.w < 560 ? 21 : 19} />
-            <span className={`lp-w${teamOf(lastTrick.winner) === myTeam ? ' ours' : ''}`}>
-              {lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +{lastTrick.points}
-            </span>
-          </button>
-        )}
+        {/* Toujours présente (invisible avant le premier pli) : la table ne saute pas quand le premier pli est ramassé */}
+        <button
+          className={`last-pill${lastTrick ? '' : ' empty'}`}
+          onClick={() => lastTrick && setShowLast(true)}
+          title="Voir le dernier pli"
+          aria-label="Dernier pli"
+          aria-hidden={!lastTrick}
+          tabIndex={lastTrick ? 0 : -1}
+        >
+          <span className="lp-k">Dernier pli</span>
+          <TrickDiamond trick={lastTrick ?? null} rel={rel} cw={size.w < 560 ? 21 : 19} />
+          <span className={`lp-w${lastTrick && teamOf(lastTrick.winner) === myTeam ? ' ours' : ''}`}>
+            {lastTrick ? `${lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +${lastTrick.points}` : ''}
+          </span>
+        </button>
         <div className="tactions">
           <button className="icon" onClick={() => setShowLast(true)} disabled={!lastTrick} aria-label="Dernier pli" title="Dernier pli">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -301,42 +307,64 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
             </motion.div>
           )}
           <AnimatePresence custom={collectTo}>
-            {view.trick.map((t) => {
+            {view.trick.map((t, i) => {
               const r = rel(t.seat);
+              // Un vrai pli : les cartes se posent en tas au centre, chacune un peu décalée
+              // vers celui qui l'a jouée, avec un léger désordre (position et angle) propre à la carte.
+              const k = hash(t.card);
+              const jx = ((k % 7) - 3) * cw * 0.018;
+              const jy = (((k >> 3) % 7) - 3) * ch * 0.014;
               const slot = [
-                { x: 0, y: ch * 0.36 },
-                { x: cw * 0.72, y: 0 },
-                { x: 0, y: -ch * 0.36 },
-                { x: -cw * 0.72, y: 0 },
+                // Haut et bas légèrement décalés en sens contraire : l'index en coin de chaque carte reste visible
+                { x: -cw * 0.13 + jx, y: ch * 0.27 + jy },
+                { x: cw * 0.52 + jx, y: jy },
+                { x: cw * 0.13 + jx, y: -ch * 0.27 + jy },
+                { x: -cw * 0.52 + jx, y: jy },
               ][r]!;
+              // Départ : la main du joueur, là où sont ses cartes
               const from = [
-                { x: 0, y: h * 0.4 },
-                { x: w * 0.4, y: 0 },
-                { x: 0, y: -h * 0.35 },
-                { x: -w * 0.4, y: 0 },
+                { x: 0, y: h * 0.45 },
+                { x: w * 0.4, y: ch * 0.05 },
+                { x: 0, y: -h * 0.36 },
+                { x: -w * 0.4, y: ch * 0.05 },
               ][r]!;
-              const rot = ((hash(t.card) % 9) - 4) * 2;
+              const rot = ((k % 11) - 5) * 1.8 + (r % 2 ? 4 * (r === 1 ? 1 : -1) : 0);
+              const spin = (r === 1 ? 1 : r === 3 ? -1 : (k % 2 ? 1 : -1)) * 22;
               const winning = view.trickWinner === t.seat;
               return (
                 <motion.div
                   key={`${view.handNumber}-${t.card}`}
                   layoutId={r === 0 ? `${view.handNumber}-${t.card}` : undefined}
                   className={`trick-card${winning ? ' winning' : ''}${isSuit(view.trump) && suitOf(t.card) === view.trump ? ' trump' : ''}`}
-                  style={{ left: slot.x - cw / 2, top: slot.y - ch / 2, zIndex: 10 + view.trick.indexOf(t) }}
+                  style={{ left: slot.x - cw / 2, top: slot.y - ch / 2, zIndex: 10 + i }}
                   custom={collectTo}
-                  initial={r === 0 ? false : { x: from.x, y: from.y, opacity: 0, rotate: rot * 4, scale: 0.8 }}
-                  animate={{ x: 0, y: 0, opacity: 1, rotate: rot, scale: 1 }}
+                  initial={r === 0 ? false : { x: from.x - slot.x, y: from.y - slot.y, opacity: 0, rotate: rot + spin, scale: 0.62 }}
+                  animate={{ x: 0, y: 0, opacity: 1, rotate: rot, scale: [null, 1.07, 1] }}
                   exit="collect"
                   variants={{
+                    // Ramassage : les 4 cartes se resserrent en un paquet, puis le paquet glisse vers le gagnant
                     collect: (d: { x: number; y: number }) => ({
-                      x: d.x - slot.x,
-                      y: d.y - slot.y,
-                      opacity: 0,
-                      scale: 0.55,
-                      transition: { duration: 0.6, ease: [0.4, 0, 0.9, 0.6] },
+                      x: [0, -slot.x * 0.8, d.x - slot.x * 0.2],
+                      y: [0, -slot.y * 0.8, d.y - slot.y * 0.2],
+                      rotate: [rot, rot * 0.35, rot * 0.35],
+                      scale: [1, 0.98, 0.6],
+                      opacity: [1, 1, 0],
+                      transition: {
+                        duration: 0.62,
+                        times: [0, 0.32, 1],
+                        ease: [[0.25, 0.8, 0.35, 1], [0.42, 0, 0.6, 1]],
+                        opacity: { duration: 0.62, times: [0, 0.8, 1] },
+                      },
                     }),
                   }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 30, mass: 0.9 }}
+                  transition={{
+                    x: { type: 'spring', stiffness: 230, damping: 24, mass: 0.8 },
+                    y: { type: 'spring', stiffness: 230, damping: 24, mass: 0.8 },
+                    rotate: { type: 'spring', stiffness: 160, damping: 16 },
+                    scale: { duration: 0.42, times: [0, 0.6, 1], ease: 'easeOut' },
+                    opacity: { duration: 0.09 },
+                    layout: { type: 'spring', stiffness: 300, damping: 30, mass: 0.85 },
+                  }}
                 >
                   <CardFace card={t.card} />
                 </motion.div>
@@ -865,7 +893,7 @@ function Hand({
  */
 function TrickDiamond({
   trick, rel, cw, label,
-}: { trick: { cards: { seat: number; card: Card }[]; winner: number }; rel: (s: number) => number; cw: number; label?: (seat: number) => string }) {
+}: { trick: { cards: { seat: number; card: Card }[]; winner: number } | null; rel: (s: number) => number; cw: number; label?: (seat: number) => string }) {
   const ch = Math.round(cw * 1.42);
   const lh = label ? 16 : 0;
   const ih = ch + lh;
@@ -881,11 +909,11 @@ function TrickDiamond({
   ];
   return (
     <span className={`trick-diamond${label ? ' labelled' : ''}`} style={{ width: W, height: H, ['--cw' as string]: `${cw}px` }} aria-hidden={label ? undefined : true}>
-      {trick.cards.map((c, i) => (
+      {trick?.cards.map((c, i) => (
         <span
           key={c.card}
-          className={`td-card${c.seat === trick.winner ? ' win' : ''}`}
-          style={{ ...pos[rel(c.seat)], width: cw, zIndex: c.seat === trick.winner ? 9 : i + 1 }}
+          className={`td-card${c.seat === trick!.winner ? ' win' : ''}`}
+          style={{ ...pos[rel(c.seat)], width: cw, zIndex: c.seat === trick!.winner ? 9 : i + 1 }}
         >
           <span className="td-face" style={{ height: ch }}>
             <CardFace card={c.card} />

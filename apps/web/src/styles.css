@@ -3933,3 +3933,7 @@ input {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 }
+.last-pill.empty {
+  visibility: hidden;
+  pointer-events: none;
+}

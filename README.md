@@ -33,7 +33,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - **Récap du dernier pli** discret en haut de la table : les 4 cartes en miniature posées en losange, chacune du côté du joueur qui l'a jouée (toi en bas, ton partenaire en haut), la gagnante encadrée d'or, le gagnant et les points. Un toucher ouvre le détail. Comme dans les règles, **seul le dernier pli se regarde** : le serveur n'envoie plus les cartes des plis précédents (on garde le gagnant et les points).
 - **Dernière carte jouée automatiquement** : il n'y a plus le choix, elle part toute seule dès que c'est ton tour.
 - Atouts mis en surbrillance dans la main et dans le pli. Un fil d'événements dit ce qui vient de se passer (« Marcel annonce 90 ♠ », « Pli pour Josette (+24) », « Annonces pour nous : Tierce (+20) »).
-- Cartes animées (motion) : la carte part de ta main vers le pli, les plis sont ramassés vers le gagnant, les donnes sont distribuées.
+- Cartes animées (motion) : chaque carte part de la main du joueur et se pose sur le tas au centre, un peu décalée vers lui et légèrement de travers, comme sur une vraie table. Au ramassage, les 4 cartes se resserrent en un paquet qui glisse vers le gagnant.
 - **Pré-sélection** (comme un pré-coup aux échecs) : touche une carte avant ton tour, elle part dès que c'est à toi.
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
