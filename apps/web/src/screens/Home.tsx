@@ -293,15 +293,15 @@ function BigIcon({ k }: { k: 'online' | 'bot' | 'casual' | 'resume' }) {
       <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
         <rect x="5" y="7" width="12" height="17" rx="2.5" transform="rotate(-12 11 15.5)" fill="#fff" opacity=".55" />
         <rect x="14" y="6" width="12" height="17" rx="2.5" transform="rotate(10 20 14.5)" fill="#fff" />
-        <path d="M20 11.5l1.6 3.3 3.4.4-2.5 2.4.7 3.4-3.2-1.7-3 1.7.6-3.4-2.5-2.4 3.4-.4z" fill="#81b64c" />
+        <path d="M20 11.5l1.6 3.3 3.4.4-2.5 2.4.7 3.4-3.2-1.7-3 1.7.6-3.4-2.5-2.4 3.4-.4z" fill="#39c463" />
       </svg>
     );
   if (k === 'bot')
     return (
       <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
         <rect x="6" y="10" width="20" height="16" rx="5" fill="currentColor" />
-        <circle cx="12.5" cy="18" r="2.4" fill="#262421" />
-        <circle cx="19.5" cy="18" r="2.4" fill="#262421" />
+        <circle cx="12.5" cy="18" r="2.4" fill="#1f2538" />
+        <circle cx="19.5" cy="18" r="2.4" fill="#1f2538" />
         <path d="M16 4v6" stroke="currentColor" strokeWidth="2.4" />
         <circle cx="16" cy="4" r="2" fill="currentColor" />
       </svg>

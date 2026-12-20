@@ -7,18 +7,21 @@ export interface Prefs {
   back: BackColor;
   /** 4 couleurs : pique noir, cœur rouge, carreau bleu, trèfle vert. */
   four: boolean;
+  /** Musique d'ambiance à table. */
+  music: boolean;
 }
 
 const KEY = 'ba.prefs';
 
 function load(): Prefs {
-  const def: Prefs = { deck: 'classique', back: 'bordeaux', four: true };
+  const def: Prefs = { deck: 'classique', back: 'bordeaux', four: true, music: true };
   try {
     const raw = JSON.parse(safeStorage.get(KEY) ?? '{}') as Partial<Prefs> & { deck?: string };
     return {
       deck: DECK_STYLES.some((d) => d.id === raw.deck) ? (raw.deck as DeckStyle) : def.deck,
       back: BACK_COLORS.some((b) => b.id === raw.back) ? raw.back! : def.back,
       four: typeof raw.four === 'boolean' ? raw.four : def.four,
+      music: typeof raw.music === 'boolean' ? raw.music : def.music,
     };
   } catch {
     return def;

@@ -8,10 +8,10 @@ import type { GameSnapshot, GameSource } from './source';
 import { CardBack, CardFace, SuitIcon, TrumpIcon, cardName } from './Card';
 import { DealLayer, useDealAnimation } from './deal';
 import { useTicker } from './ticker';
-import { AnnounceOverlay } from './AnnounceOverlay';
+import { AnnounceOverlay, groupNames } from './AnnounceOverlay';
 import { store } from '../state';
 import { GearIcon } from '../screens/Settings';
-import { isMuted, playBeloteSound, playCardSound, playLoseSound, playTurnSound, playWinSound, setMuted } from '../sound';
+import { isMuted, playBeloteSound, playCardSound, playChipsSound, playLoseSound, playTurnSound, playWinSound, setMuted, setTableMusic } from '../sound';
 import { TierBadge, RatingDelta } from '../ui/Tier';
 import { Dialog } from '../ui/Dialog';
 
@@ -123,6 +123,22 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
     return () => clearTimeout(t);
   }, [myTurn, playing, view.hand.length, view.legal.length, premove, mustChoose]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Musique d'ambiance tant qu'on est à table
+  useEffect(() => {
+    setTableMusic(true);
+    return () => setTableMusic(false);
+  }, []);
+  // Jetons quand ton équipe ramasse un pli
+  const seenTricks = useRef(view.tricks.length);
+  useEffect(() => {
+    const n = view.tricks.length;
+    if (n > seenTricks.current) {
+      const t = view.tricks[n - 1]!;
+      if (teamOf(t.winner) === teamOf(me)) playChipsSound(t.points >= 20 ? 6 : 4);
+    }
+    seenTricks.current = n;
+  }, [view.tricks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Sons
   const prevTrickLen = useRef(view.trick.length);
   useEffect(() => {
@@ -223,21 +239,6 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
             {kindLabel(meta)} · {VARIANT_NAME[MODES[meta.mode].variant]} {MODES[meta.mode].name}
           </span>
         </div>
-        {/* Toujours présente (invisible avant le premier pli) : la table ne saute pas quand le premier pli est ramassé */}
-        <button
-          className={`last-pill${lastTrick ? '' : ' empty'}`}
-          onClick={() => lastTrick && setShowLast(true)}
-          title="Voir le dernier pli"
-          aria-label="Dernier pli"
-          aria-hidden={!lastTrick}
-          tabIndex={lastTrick ? 0 : -1}
-        >
-          <span className="lp-k">Dernier pli</span>
-          <TrickDiamond trick={lastTrick ?? null} rel={rel} cw={size.w < 560 ? 21 : 19} />
-          <span className={`lp-w${lastTrick && teamOf(lastTrick.winner) === myTeam ? ' ours' : ''}`}>
-            {lastTrick ? `${lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +${lastTrick.points}` : ''}
-          </span>
-        </button>
         <div className="tactions">
           <button className="icon" onClick={() => setShowLast(true)} disabled={!lastTrick} aria-label="Dernier pli" title="Dernier pli">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -291,6 +292,19 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
             />
           );
         })}
+
+        {/* Dernier pli dans le coin du tapis (libre pendant le jeu) : grand et lisible, sans prendre de place */}
+        {lastTrick && (
+          <button className="last-corner" onClick={() => setShowLast(true)} title="Voir le dernier pli" aria-label="Dernier pli">
+            <span className="lc-head">
+              <span className="lc-k">Dernier pli</span>
+              <b className={teamOf(lastTrick.winner) === myTeam ? 'us' : 'them'}>
+                {lastTrick.winner === me ? 'toi' : shortName(meta.players[lastTrick.winner]?.name ?? '')} +{lastTrick.points}
+              </b>
+            </span>
+            <TrickDiamond trick={lastTrick} rel={rel} cw={Math.round(Math.min(54, Math.max(24, w * 0.075)))} />
+          </button>
+        )}
 
         <div className="trick-zone">
           <DealLayer anim={deal} view={view} rel={rel} w={w} h={size.fh} cw={cw} />
@@ -628,22 +642,47 @@ function HandPoints({ view, myTeam, compact }: { view: PlayerView; myTeam: Team;
   const takerTeam = teamOf(view.taker) as Team;
   const goal = takerGoal(view);
   const got = pts[takerTeam];
+  const weTake = takerTeam === myTeam;
+  // 162 points par donne (152 de cartes + 10 de der) : ce qui n'est pas encore ramassé
+  const left = Math.max(0, 162 - pts[0] - pts[1]);
+  const missing = goal !== null ? Math.max(0, goal - got) : null;
   return (
     <div className={`hand-pts${compact ? ' compact' : ''}`} aria-label="Points de la donne en cours">
-      <span className="hp-k">{compact ? 'Donne' : 'Cette donne'}</span>
-      <span className="hp-us">
-        Nous <b>{pts[myTeam]}</b>
-      </span>
-      <span className="hp-them">
-        Eux <b>{pts[them]}</b>
-      </span>
+      {!compact && <span className="hp-k">Cette donne</span>}
+      <div className="hp-blocks">
+        <span className="hp-b us">
+          <small>Nous</small>
+          <b>{pts[myTeam]}</b>
+        </span>
+        <span className="hp-b them">
+          <small>Eux</small>
+          <b>{pts[them]}</b>
+        </span>
+        {missing !== null &&
+          (missing > 0 ? (
+            <span className={`hp-b need ${weTake ? 'us' : 'them'}`} title={`Contrat : ${goal}`}>
+              <small>{weTake ? 'Il nous manque' : 'Il leur manque'}</small>
+              <b>{missing}</b>
+            </span>
+          ) : (
+            <span className={`hp-b done ${weTake ? 'us' : 'them'}`}>
+              <small>Contrat</small>
+              <b>fait ✓</b>
+            </span>
+          ))}
+        {!compact && (
+          <span className="hp-b left">
+            <small>Reste en jeu</small>
+            <b>{left}</b>
+          </span>
+        )}
+      </div>
       {goal !== null && !compact && (
         <span className="hp-goal">
-          <span className="hp-bar">
-            <i style={{ width: `${Math.min(100, (got / goal) * 100)}%` }} className={got >= goal ? 'ok' : ''} />
+          <span className={`hp-bar ${weTake ? 'us' : 'them'}`}>
+            <i style={{ width: `${Math.min(100, (got / goal) * 100)}%` }} />
           </span>
-          {takerTeam === myTeam ? 'Nous' : 'Eux'} : {got} / {goal}
-          {got >= goal ? ' ✓' : ` · il manque ${goal - got}`}
+          {weTake ? 'Nous' : 'Eux'} {got} / {goal}
         </span>
       )}
     </div>
@@ -743,6 +782,7 @@ function SeatBadge({
           <TrumpIcon trump={view.trump} />
         </span>
       )}
+      {pos !== 'bottom' && <SeatDeclarations view={view} seat={seat} myTeam={teamOf(meta.mySeat ?? 0) as Team} />}
       {pos !== 'bottom' && count > 0 && (
         <div className="backs" aria-label={`${count} cartes`}>
           {Array.from({ length: count }, (_, i) => (
@@ -922,6 +962,42 @@ function TrickDiamond({
         </span>
       ))}
     </span>
+  );
+}
+
+/**
+ * Annonce d'un joueur, collée à son siège pour toute la donne : « Tierce » (en attente de la fin du
+ * premier pli), puis « Tierce au roi +20 » avec ses cartes si elle compte, ou barrée si elle est battue.
+ */
+function SeatDeclarations({ view, seat, myTeam }: { view: PlayerView; seat: number; myTeam: Team }) {
+  const decls = (view.declarations ?? []).filter((d) => d.seat === seat);
+  if (!decls.length || view.phase === 'handEnd' || view.phase === 'gameOver') return null;
+  const decided = view.declTeam !== null;
+  const counts = decided && view.declTeam === teamOf(seat);
+  const total = decls.reduce((t, d) => t + d.value, 0);
+  const team = teamOf(seat) === myTeam ? 'us' : 'them';
+  return (
+    <motion.div
+      className={`decl-chip ${team}${!decided ? ' pending' : counts ? ' counts' : ' lost'}`}
+      initial={{ scale: 0.5, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+      title={decided ? (counts ? 'Annonce qui compte' : 'Annonce battue : elle ne compte pas') : "Annonce : les cartes se montrent à la fin du premier pli"}
+    >
+      <span className="dch-name">
+        {groupNames(decls).join(' + ')}
+        {counts && <b> +{total}</b>}
+      </span>
+      {counts && decls.some((d) => d.cards.length > 0) && (
+        <span className="dch-cards" aria-hidden="true">
+          {decls.flatMap((d) => d.cards).map((c) => (
+            <span key={c} className="dch-card">
+              <CardFace card={c} />
+            </span>
+          ))}
+        </span>
+      )}
+    </motion.div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { syncMusic } from '../sound';
 import type { Card } from '@belote/engine';
 import { BACK_COLORS, DECK_STYLES, INK4 } from '../game/cardArt';
 import { CardBack, CardFace } from '../game/Card';
@@ -32,6 +33,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </span>
           </button>
         ))}
+      </div>
+      <h4 className="set-h">Musique</h4>
+      <div className="seg wide" role="radiogroup" aria-label="Musique d'ambiance">
+        <button role="radio" aria-checked={prefs.music} className={prefs.music ? 'on' : ''} onClick={() => (setPrefs({ music: true }), syncMusic())}>
+          <span className="sw-t">
+            Ambiance casino <small>à table</small>
+          </span>
+        </button>
+        <button role="radio" aria-checked={!prefs.music} className={!prefs.music ? 'on' : ''} onClick={() => (setPrefs({ music: false }), syncMusic())}>
+          <span className="sw-t">Sans musique</span>
+        </button>
       </div>
       <h4 className="set-h">Couleurs</h4>
       <div className="seg wide" role="radiogroup" aria-label="Couleurs des enseignes">

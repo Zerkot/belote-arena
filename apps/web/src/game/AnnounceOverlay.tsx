@@ -12,6 +12,13 @@ type Shown =
 
 const name = (meta: RoomMeta, seat: number) => (seat === meta.mySeat ? 'Tu' : (meta.players[seat]?.name ?? '').replace(' (IA)', ''));
 
+/** « Tierce, Tierce » devient « 2 tierces » ; les noms différents restent séparés. */
+export function groupNames(decls: Declaration[]): string[] {
+  const count = new Map<string, number>();
+  for (const d of decls) count.set(declarationName(d), (count.get(declarationName(d)) ?? 0) + 1);
+  return [...count].map(([n, k]) => (k > 1 ? `${k} ${n.split(' ')[0]!.toLowerCase()}s${n.includes(' ') ? ' ' + n.split(' ').slice(1).join(' ') : ''}` : n));
+}
+
 export function AnnounceOverlay({ view, meta }: { view: PlayerView; meta: RoomMeta }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const seen = useRef<{ hand: number; seats: Set<number>; revealed: boolean } | null>(null);
@@ -74,10 +81,13 @@ export function AnnounceOverlay({ view, meta }: { view: PlayerView; meta: RoomMe
             {/* Le strict minimum : qui, et quoi. Pas de phrase à lire en plein jeu. */}
             {shown.type === 'declare' ? (
               <>
-                <span className="announce-who">{name(meta, shown.seat) === 'Tu' ? 'Toi' : name(meta, shown.seat)}</span>
-                {shown.decls.map((d, i) => (
+                <span className="announce-who">
+                  {name(meta, shown.seat) === 'Tu' ? 'Toi' : name(meta, shown.seat)}
+                  {shown.seat !== meta.mySeat && <em>{teamOf(shown.seat) === myTeam ? 'partenaire' : 'adversaire'}</em>}
+                </span>
+                {groupNames(shown.decls).map((n, i) => (
                   <motion.b key={i} className="announce-word" initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12 + i * 0.15 }}>
-                    {declarationName(d)}
+                    {n}
                   </motion.b>
                 ))}
               </>
@@ -95,7 +105,9 @@ export function AnnounceOverlay({ view, meta }: { view: PlayerView; meta: RoomMe
                           </motion.div>
                         ))}
                       </div>
-                      <span>{name(meta, d.seat) === 'Tu' ? 'Toi' : name(meta, d.seat)}</span>
+                      <span>
+                        {name(meta, d.seat) === 'Tu' ? 'Toi' : name(meta, d.seat)} · {declarationName(d)}
+                      </span>
                     </div>
                   ))}
                 </div>

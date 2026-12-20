@@ -84,7 +84,7 @@ export interface HandResult {
 export interface BeloteCall { seat: Seat; word: string; seq: number; /** Contient une annonce (tierce, carré…) */ decl?: boolean }
 
 /** Pauses laissées aux clients pour afficher les annonces en plein écran (ms). */
-export const ANNOUNCE_TIMING = { declare: 1800, reveal: 3000 };
+export const ANNOUNCE_TIMING = { declare: 2600, reveal: 4200 };
 
 /** Distribution : paquets donnés dans l'ordre (le client les anime, le serveur attend la fin). */
 export interface DealInfo {
