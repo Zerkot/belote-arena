@@ -1,5 +1,7 @@
 # Déploiement Render (Blueprint). Le disque persistant demande une offre payante ;
 # sans disque, la base SQLite est remise à zéro à chaque déploiement.
+# PUBLIC_URL (référencement) est facultatif : sans lui, le serveur prend l'adresse de la requête.
+# Ajoute-le dans « Environment » si tu relies un nom de domaine.
 services:
   - type: web
     name: belote-arena
@@ -10,9 +12,6 @@ services:
     envVars:
       - key: APP_SECRET
         generateValue: true
-      # Adresse publique (référencement Google), par ex. https://belote-arena.onrender.com
-      - key: PUBLIC_URL
-        sync: false
     disk:
       name: data
       mountPath: /data
