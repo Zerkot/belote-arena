@@ -14,6 +14,8 @@ export interface AppOptions {
   dbFile: string;
   secret?: string;
   webDist?: string;
+  /** Adresse publique du site (https://…), pour le référencement. Sinon déduite de la requête. */
+  publicUrl?: string;
   lobby?: LobbyOptions;
 }
 
@@ -46,12 +48,31 @@ export function createApp(opts: AppOptions) {
   });
   app.use('/api', apiRouter(store, tokens));
 
+  // Référencement : robots.txt, sitemap.xml et page d'accueil avec l'adresse publique.
+  const siteUrl = (req: express.Request) =>
+    (opts.publicUrl || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
+  });
+  app.get('/sitemap.xml', (req, res) => {
+    res
+      .type('application/xml')
+      .send(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl(req)}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
+      );
+  });
+
   if (opts.webDist && fs.existsSync(opts.webDist)) {
-    app.use(express.static(opts.webDist, { maxAge: '1h', index: false }));
-    app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => {
+    const indexFile = path.join(opts.webDist, 'index.html');
+    const indexHtml = fs.readFileSync(indexFile, 'utf8');
+    const sendIndex = (req: express.Request, res: express.Response) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(opts.webDist!, 'index.html'));
-    });
+      res.type('html').send(indexHtml.replaceAll('__SITE_URL__', siteUrl(req)));
+    };
+    app.get('/', sendIndex);
+    app.get('/index.html', sendIndex);
+    app.use(express.static(opts.webDist, { maxAge: '1h', index: false }));
+    app.get(/^(?!\/api|\/socket\.io).*/, sendIndex);
   }
 
   const server = http.createServer(app);

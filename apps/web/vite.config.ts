@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      // Adresse publique du site : remplie par le serveur au moment de servir la page
+      // (variable PUBLIC_URL). La démo hors-ligne n'en a pas.
+      demo && { name: 'site-url', transformIndexHtml: (html: string) => html.replaceAll('__SITE_URL__', '') },
       demo
         ? viteSingleFile()
         : VitePWA({

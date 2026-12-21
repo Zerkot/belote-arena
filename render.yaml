@@ -10,6 +10,9 @@ services:
     envVars:
       - key: APP_SECRET
         generateValue: true
+      # Adresse publique (référencement Google), par ex. https://belote-arena.onrender.com
+      - key: PUBLIC_URL
+        sync: false
     disk:
       name: data
       mountPath: /data

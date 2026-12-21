@@ -7,6 +7,8 @@ primary_region = "cdg"
 [env]
   PORT = "3001"
   DB_FILE = "/data/belote.db"
+  # Adresse publique (référencement Google) : mets ton domaine si tu en as un.
+  # PUBLIC_URL = "https://belote-arena.fly.dev"
 
 [[mounts]]
   source = "belote_data"

@@ -86,6 +86,9 @@ h4 {
   font: 700 28px var(--display);
   color: var(--gold);
 }
+.boot p {
+  display: none;
+}
 .muted {
   color: var(--muted);
 }

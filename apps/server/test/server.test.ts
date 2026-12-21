@@ -184,3 +184,14 @@ describe('serveur', () => {
     sg.disconnect();
   });
 });
+
+describe('référencement', () => {
+  it('sert robots.txt et sitemap.xml avec l’adresse du site', async () => {
+    const robots = await (await fetch(base + '/robots.txt')).text();
+    expect(robots).toContain('Disallow: /api/');
+    expect(robots).toContain(`Sitemap: ${base}/sitemap.xml`);
+    const sitemap = await fetch(base + '/sitemap.xml');
+    expect(sitemap.headers.get('content-type')).toContain('xml');
+    expect(await sitemap.text()).toContain(`<loc>${base}/</loc>`);
+  });
+});

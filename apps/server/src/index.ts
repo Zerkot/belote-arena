@@ -7,7 +7,7 @@ const port = Number(process.env.PORT ?? 3001);
 const dbFile = process.env.DB_FILE ?? path.resolve(process.cwd(), 'data/belote.db');
 const webDist = process.env.WEB_DIST ?? path.resolve(here, '../../web/dist');
 
-const { server, close } = createApp({ dbFile, webDist, secret: process.env.APP_SECRET });
+const { server, close } = createApp({ dbFile, webDist, secret: process.env.APP_SECRET, publicUrl: process.env.PUBLIC_URL });
 
 server.listen(port, () => {
   console.log(`♠ Belote Arena — serveur prêt sur http://localhost:${port}`);

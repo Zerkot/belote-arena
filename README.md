@@ -111,7 +111,18 @@ fly deploy
 
 **Render** : « New » → « Blueprint » → choisis ce dépôt, et `render.yaml` est lu tout seul. Un disque persistant demande l'offre payante.
 
-Variables d'environnement : `PORT` (3001), `DB_FILE` (`/data/belote.db`), `APP_SECRET` (signature des jetons ; générée et gardée à côté de la base si absente), `WEB_DIST`.
+Variables d'environnement : `PORT` (3001), `DB_FILE` (`/data/belote.db`), `APP_SECRET` (signature des jetons ; générée et gardée à côté de la base si absente), `WEB_DIST`, `PUBLIC_URL` (adresse publique du site, par ex. `https://belote-arena.fr` ; sert au référencement, sinon déduite de la requête).
+
+### Être trouvé sur Google
+
+Le site est prêt pour les moteurs de recherche : titre et description, aperçu pour les partages (`og.png`), données structurées « jeu vidéo », `robots.txt` et `sitemap.xml` générés par le serveur avec l'adresse publique.
+
+1. Mets le site en ligne (ci-dessus) et règle `PUBLIC_URL` sur son adresse.
+2. Facultatif : achète un nom de domaine et relie-le à Fly.io (`fly certs add belote-arena.fr`) ou à Render (« Custom Domains »).
+3. Ouvre [Google Search Console](https://search.google.com/search-console), ajoute le site, valide-le, puis envoie `https://ton-adresse/sitemap.xml` dans « Sitemaps ».
+4. Fais de même sur [Bing Webmaster Tools](https://www.bing.com/webmasters) (Bing alimente aussi DuckDuckGo et Ecosia).
+
+Il faut en général quelques jours avant d'apparaître dans les résultats. Des liens vers le site (réseaux sociaux, forums de belote, annuaires de jeux) aident à remonter.
 
 ## Appli téléphone
 
