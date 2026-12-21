@@ -113,6 +113,21 @@ fly deploy
 
 Variables d'environnement : `PORT` (3001), `DB_FILE` (`/data/belote.db`), `APP_SECRET` (signature des jetons ; générée et gardée à côté de la base si absente), `WEB_DIST`, `PUBLIC_URL` (adresse publique du site, par ex. `https://belote-arena.fr` ; sert au référencement, sinon déduite de la requête).
 
+### Oracle Cloud « Always Free » (gratuit)
+
+À chaque envoi sur `main`, GitHub construit l'image du serveur (`ghcr.io/zerkot/belote-arena`, pour processeurs Intel et ARM). Le serveur Oracle la récupère et se met à jour tout seul toutes les 10 minutes.
+
+1. Rends l'image publique une fois : GitHub → ton profil → *Packages* → `belote-arena` → *Package settings* → *Change visibility* → *Public*. Elle ne contient que le site et le serveur compilés, aucune donnée ni secret.
+2. Crée une machine Ubuntu 24.04 « Always Free » (forme `VM.Standard.A1.Flex`, ou `VM.Standard.E2.1.Micro`), puis ouvre les ports 80 et 443 dans sa *Security List*.
+3. Crée une adresse gratuite sur [duckdns.org](https://www.duckdns.org) qui pointe vers l'IP publique de la machine.
+4. Connecte-toi en SSH, copie `deploy/oracle/setup.sh` sur la machine et lance-le :
+
+```bash
+bash setup.sh ton-nom.duckdns.org
+```
+
+Le script installe Docker, ouvre le pare-feu de la machine, lance le jeu derrière [Caddy](https://caddyserver.com), qui fournit le HTTPS automatiquement, et programme les mises à jour. Les comptes et les cotes restent dans un volume Docker (`belote-arena_data`).
+
 ### Être trouvé sur Google
 
 Le site est prêt pour les moteurs de recherche : titre et description, aperçu pour les partages (`og.png`), données structurées « jeu vidéo », `robots.txt` et `sitemap.xml` générés par le serveur avec l'adresse publique.

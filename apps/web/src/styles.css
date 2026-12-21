@@ -1085,7 +1085,7 @@ input {
   overflow: auto;
   padding: 18px 20px 20px;
   border-radius: 20px;
-  background: #282623;
+  background: #20263a;
   border: 1px solid var(--line);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
 }
@@ -2288,7 +2288,7 @@ h3 {
 }
 input {
   border-radius: 6px;
-  background: #1f1e1b;
+  background: #151a28;
 }
 
 /* barre de navigation latérale */

@@ -1,5 +1,7 @@
 # Image de production : un seul conteneur sert l'API, le temps réel (Socket.IO) et l'appli web.
-FROM node:22-slim AS build
+# La compilation produit du JavaScript pur : on la fait sur la machine de build (rapide),
+# et seule l'image finale est construite pour chaque processeur (amd64, arm64).
+FROM --platform=$BUILDPLATFORM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/engine/package.json packages/engine/
