@@ -5,7 +5,7 @@ import {
   RANK_LABEL, VARIANT_NAME, cardPoints, contractLabel, declarationName, isSuit, rankOf, suitOf, teamOf, tierFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
-import { CardBack, CardFace, SuitIcon, TrumpIcon, cardName } from './Card';
+import { CardBack, CardFace, CardTile, SuitIcon, TrumpIcon, cardName } from './Card';
 import { DealLayer, useDealAnimation } from './deal';
 import { useTicker } from './ticker';
 import { AnnounceOverlay, groupNames } from './AnnounceOverlay';
@@ -991,9 +991,7 @@ function SeatDeclarations({ view, seat, myTeam }: { view: PlayerView; seat: numb
       {counts && decls.some((d) => d.cards.length > 0) && (
         <span className="dch-cards" aria-hidden="true">
           {decls.flatMap((d) => d.cards).map((c) => (
-            <span key={c} className="dch-card">
-              <CardFace card={c} />
-            </span>
+            <CardTile key={c} card={c} />
           ))}
         </span>
       )}
@@ -1021,9 +1019,7 @@ function DeclareChoice({
           <div className="dc-decl" key={`${d.kind}-${d.top}-${d.suit}`}>
             <span className="dc-cards" aria-hidden="true">
               {d.cards.map((c) => (
-                <span key={c} className="dc-card">
-                  <CardFace card={c} />
-                </span>
+                <CardTile key={c} card={c} />
               ))}
             </span>
             <span className="dc-name">

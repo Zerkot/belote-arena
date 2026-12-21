@@ -4174,3 +4174,88 @@ input {
   translate: none;
   align-items: flex-end;
 }
+
+/* ---------------------------------------------------------------- tuile de carte miniature (annonces) */
+.card-tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 30px;
+  height: 40px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #fffdf6;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 5px rgba(0, 0, 0, 0.4);
+  line-height: 1;
+  text-decoration: none;
+}
+.card-tile.black {
+  color: #151515;
+}
+.card-tile.red {
+  color: #d0021b;
+}
+.card-tile b {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.card-tile i {
+  font-style: normal;
+  font-size: 17px;
+}
+.dch-cards,
+.dc-cards {
+  gap: 4px;
+}
+.decl-chip.lost .card-tile {
+  opacity: 0.6;
+}
+@media (max-width: 600px) {
+  .card-tile {
+    min-width: 26px;
+    height: 36px;
+  }
+  .card-tile b {
+    font-size: 16px;
+  }
+  .card-tile i {
+    font-size: 15px;
+  }
+}
+@media (max-width: 600px) {
+  .decl-chip {
+    font-size: 13px;
+    padding: 3px 8px 5px;
+    gap: 3px;
+  }
+  .decl-chip .card-tile {
+    min-width: 22px;
+    height: 30px;
+    border-radius: 5px;
+  }
+  .decl-chip .card-tile b {
+    font-size: 14px;
+  }
+  .decl-chip .card-tile i {
+    font-size: 13px;
+  }
+  .dch-cards {
+    gap: 3px;
+  }
+}
+/* « Toi » ne se fait jamais écraser par un long message */
+.me-row > .seat {
+  flex-shrink: 0;
+}
+.me-row > .hint {
+  min-width: 0;
+}
+/* téléphone en portrait : le pli descend un peu, pour laisser la place à l'annonce du partenaire */
+@media (max-width: 600px) and (max-aspect-ratio: 3/4) {
+  .trick-zone {
+    top: 58%;
+  }
+}

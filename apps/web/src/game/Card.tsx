@@ -42,6 +42,24 @@ function PlainFace({ card, four }: { card: Card; four: boolean }) {
   );
 }
 
+/** Petite tuile lisible (valeur + couleur en gros) pour montrer une carte en miniature. */
+export function CardTile({ card }: { card: Card }) {
+  const p = usePrefs();
+  const r = rankOf(card);
+  const s = suitOf(card);
+  return (
+    <span
+      className={`card-tile ${isRed(s) ? 'red' : 'black'}`}
+      style={p.four ? { color: INK4[s] } : undefined}
+      aria-label={cardName(card)}
+      title={cardName(card)}
+    >
+      <b>{RANK_LABEL[r]}</b>
+      <i>{SUIT_SYMBOL[s]}</i>
+    </span>
+  );
+}
+
 export function CardBack({ small }: { small?: boolean }) {
   return <div className={`card back${small ? ' small' : ''}`} />;
 }
