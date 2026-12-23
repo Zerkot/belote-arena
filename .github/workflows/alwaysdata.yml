@@ -1,0 +1,53 @@
+name: Mise en ligne alwaysdata
+
+# À chaque envoi sur main : teste, compile, envoie le site sur alwaysdata et le redémarre.
+# Ne fait rien tant que les secrets ALWAYSDATA_* ne sont pas réglés (voir README).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: alwaysdata
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      ACCOUNT: ${{ secrets.ALWAYSDATA_ACCOUNT }}
+      SSHPASS: ${{ secrets.ALWAYSDATA_PASSWORD }}
+      API_TOKEN: ${{ secrets.ALWAYSDATA_API_TOKEN }}
+      SITE_ID: ${{ secrets.ALWAYSDATA_SITE_ID }}
+      SSH_HOST: ${{ secrets.ALWAYSDATA_SSH_HOST }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$ACCOUNT" ] || [ -z "$SSHPASS" ]; then
+            echo "Secrets alwaysdata absents : rien à mettre en ligne."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.skip != '1'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.skip != '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.check.outputs.skip != '1'
+        run: npm ci && npm test && npm run build
+      - name: Envoi des fichiers
+        if: steps.check.outputs.skip != '1'
+        run: |
+          sudo apt-get install -y -qq sshpass rsync >/dev/null
+          HOST="${SSH_HOST:-ssh-$ACCOUNT.alwaysdata.net}"
+          SSH="sshpass -e ssh -o StrictHostKeyChecking=accept-new"
+          rm -rf out && mkdir -p out && cp apps/server/dist/server.js out/ && cp -r apps/web/dist out/web
+          # data/ (la base : comptes, cotes) n'est jamais touché.
+          sshpass -e rsync -az --delete --exclude data/ -e "ssh -o StrictHostKeyChecking=accept-new" out/ "$ACCOUNT@$HOST:belote-arena/"
+          $SSH "$ACCOUNT@$HOST" 'mkdir -p belote-arena/data && ls belote-arena'
+      - name: Redémarrage du site
+        if: steps.check.outputs.skip != '1' && env.API_TOKEN != '' && env.SITE_ID != ''
+        run: |
+          curl -fsS -X POST --basic --user "$API_TOKEN account=$ACCOUNT:" "https://api.alwaysdata.com/v1/site/$SITE_ID/restart/"
+          echo "Site redémarré."
