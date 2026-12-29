@@ -4899,3 +4899,121 @@ input {
 .set-legal a {
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------- statistiques (éditeur) */
+.admin-stats .st-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+.admin-stats .st-live b {
+  color: var(--text);
+}
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--us);
+  box-shadow: 0 0 0 4px rgba(110, 226, 107, 0.18);
+}
+.st-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.st-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.st-tile small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.st-tile b {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.st-tile span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.st-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.st-head .seg {
+  width: auto;
+}
+.st-head .seg button {
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+.st-head h3 {
+  margin: 0;
+}
+.st-bars {
+  position: relative;
+  margin-top: 8px;
+}
+.st-bars svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+}
+.st-grid {
+  stroke: rgba(255, 255, 255, 0.07);
+}
+.st-axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.st-bar {
+  fill: var(--us);
+  opacity: 0.85;
+}
+.st-bar.on {
+  opacity: 1;
+}
+.st-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0e1220;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.st-tip b::first-letter {
+  text-transform: uppercase;
+}
+.st-tip b {
+  display: block;
+}
+.st-table {
+  margin-top: 12px;
+}
+.st-table summary {
+  cursor: pointer;
+  color: var(--muted);
+}

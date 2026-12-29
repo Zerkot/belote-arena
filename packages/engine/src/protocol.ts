@@ -111,6 +111,8 @@ export interface PublicUser {
   username: string;
   isGuest: boolean;
   createdAt: number;
+  /** Accès à la page Statistiques (seulement dans ta propre session). */
+  isAdmin?: boolean;
 }
 
 /** Cote d'une variante : commune à toutes les longueurs de partie (501, 1001, 2001…). */

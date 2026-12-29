@@ -19,6 +19,25 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+export interface AdminStats {
+  generatedAt: number;
+  live: { online: number; playing: number };
+  days: { day: string; visitors: number; players: number; signups: number; online: number; practice: number }[];
+  periods: Record<'today' | 'week' | 'month', { visitors: number; players: number; signups: number; online: number; practice: number; loyal: number }>;
+  totals: { accounts: number; guests: number; games: number };
+}
+
+/** Fréquentation anonyme : identifiant aléatoire propre à cet appareil (aucune donnée personnelle). */
+export function hit(event: 'visit' | 'practice' = 'visit') {
+  if (import.meta.env.MODE === 'demo') return;
+  let vid = localStorage.getItem('ba.vid');
+  if (!vid) {
+    vid = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('ba.vid', vid);
+  }
+  fetch(`${SERVER_URL}/api/hit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid, event }), keepalive: true }).catch(() => {});
+}
+
 type AuthResponse = { token: string; user: PublicUser; ratings: VariantRating[] };
 
 const post = (path: string, body: unknown) => req<AuthResponse>(path, { method: 'POST', body: JSON.stringify(body) });
@@ -30,6 +49,7 @@ export const api = {
   upgrade: (username: string, password: string) => post('/auth/upgrade', { username, password }),
   me: () => req<{ user: PublicUser; ratings: VariantRating[] }>('/me'),
   leaderboard: (variant: Variant) => req<{ variant: Variant; entries: LeaderboardEntry[] }>(`/leaderboard?variant=${variant}`),
+  adminStats: () => req<AdminStats>('/admin/stats'),
   deleteAccount: (password: string) => req<{ ok: true }>('/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   profile: (name: string) => req<ProfileResponse>(`/profile/${encodeURIComponent(name)}`),
 };

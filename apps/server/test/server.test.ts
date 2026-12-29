@@ -9,7 +9,7 @@ let ctx: ReturnType<typeof createApp>;
 let base = '';
 
 beforeAll(async () => {
-  ctx = createApp({ dbFile: ':memory:', secret: 'test', lobby: { casualBotFillMs: 300, timings: fast } });
+  ctx = createApp({ dbFile: ':memory:', secret: 'test', admins: ['alice'], lobby: { casualBotFillMs: 300, timings: fast } });
   await new Promise<void>((r) => ctx.server.listen(0, r));
   base = `http://127.0.0.1:${(ctx.server.address() as AddressInfo).port}`;
 });
@@ -165,6 +165,29 @@ describe('serveur', () => {
     expect(prof.ratings.find((r) => r.variant === 'belote')?.games).toBe(1);
     for (const c of [h!, ...others]) c.socket.close();
   }, 60_000);
+
+  it('statistiques : visites comptées une fois par jour, page réservée aux éditeurs', async () => {
+    const hit = (vid: string, event?: string) =>
+      fetch(`${base}/api/hit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vid, event }) });
+    expect((await hit('x')).status).toBe(400);
+    expect((await hit('appareil-1')).status).toBe(204);
+    expect((await hit('appareil-1')).status).toBe(204);
+    expect((await hit('appareil-2', 'practice')).status).toBe(204);
+    const curieux = (await post('/api/auth/guest', {})).body;
+    expect(curieux.user.isAdmin).toBeUndefined();
+    expect((await fetch(`${base}/api/admin/stats`, { headers: { authorization: `Bearer ${curieux.token}` } })).status).toBe(403);
+    // limite d'inscriptions par adresse atteinte dans ces tests : on reprend le compte d'Alice
+    const patron = (await post('/api/auth/login', { username: 'Alice', password: 'secret1' })).body;
+    expect(patron.user.isAdmin).toBe(true);
+    await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${patron.token}` } });
+    const st = (await (await fetch(`${base}/api/admin/stats`, { headers: { authorization: `Bearer ${patron.token}` } })).json()) as any;
+    expect(st.days).toHaveLength(30);
+    expect(st.periods.today.visitors).toBeGreaterThanOrEqual(2);
+    expect(st.periods.today.practice).toBe(1);
+    expect(st.periods.today.players).toBeGreaterThanOrEqual(1);
+    expect(st.periods.month.signups).toBeGreaterThanOrEqual(10);
+    expect(st.live).toBeDefined();
+  });
 
   it('suppression de compte : mot de passe exigé, puis le compte disparaît', async () => {
     const { token } = (await post('/api/auth/register', { username: 'Partant', password: 'motdepasse' })).body;

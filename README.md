@@ -159,6 +159,17 @@ Le site est prêt pour les moteurs de recherche : titre et description, aperçu 
 
 Il faut en général quelques jours avant d'apparaître dans les résultats. Des liens vers le site (réseaux sociaux, forums de belote, annuaires de jeux) aident à remonter.
 
+## Statistiques de fréquentation
+
+Une page **Stats** (visible seulement par toi) montre :
+- les joueurs connectés en ce moment ;
+- les joueurs et visiteurs du jour, de la semaine et du mois, et combien sont revenus ;
+- les inscriptions et les parties, avec un graphique sur 30 jours.
+
+Tout est calculé par ton serveur, sans outil extérieur.
+
+Pour y avoir accès : sur GitHub, *Settings → Secrets and variables → Actions*, onglet **Variables** → *New repository variable* : nom `ADMIN_USERS`, valeur ton pseudo sur le site (plusieurs pseudos possibles, séparés par des virgules). Le déploiement suivant l'active ; reconnecte-toi pour voir l'onglet « Stats ».
+
 ## Appli téléphone
 
 L'appli iOS (et Android) embarque le site et parle au serveur en ligne (`apps/web/.env.mobile`) : **mêmes comptes, mêmes cotes, mêmes amis** que sur le web. On se connecte avec le même pseudo et on retrouve tout.

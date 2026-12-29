@@ -10,6 +10,8 @@ import { Home } from './screens/Home';
 import { Leaderboard } from './screens/Leaderboard';
 import { Profile } from './screens/Profile';
 import { BotsSetup } from './screens/BotsSetup';
+import { Stats } from './screens/Stats';
+import { hit } from './api';
 import { Friends, InviteBanner } from './screens/Friends';
 import { AuthDialog } from './screens/AuthDialog';
 import { PrivateLobbyDialog, QueueOverlay } from './screens/Overlays';
@@ -25,6 +27,9 @@ export function App() {
   const toast = useApp((s) => s.toast);
   const pendingFriends = useApp((s) => s.friends?.incoming.length ?? 0);
   const token = session?.token;
+
+  // Une visite comptée par jour et par appareil (anonyme)
+  useEffect(() => hit(), []);
 
   useEffect(() => {
     if (DEMO) return;
@@ -79,6 +84,12 @@ export function App() {
             <NavIcon k="user" />
             <span>Profil</span>
           </button>
+          {session?.user.isAdmin && (
+            <button className={screen === 'stats' ? 'on' : ''} onClick={() => go('stats')}>
+              <StatsIcon />
+              <span>Stats</span>
+            </button>
+          )}
           <button onClick={() => store.set({ settingsOpen: true })}>
             <GearIcon />
             <span>Réglages</span>
@@ -117,7 +128,7 @@ export function App() {
         )}
       </nav>
       <div className="app-main">
-        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : screen === 'bots' ? <BotsSetup /> : <Home />}
+        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : screen === 'bots' ? <BotsSetup /> : screen === 'stats' ? <Stats /> : <Home />}
         <footer className="foot band">
           <span>La Capote · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
         </footer>
@@ -129,6 +140,14 @@ export function App() {
       {settings}
       <Toast toast={toast} />
     </div>
+  );
+}
+
+function StatsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M4 20V12M10 20V5M16 20v-6M22 20H2" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }
 

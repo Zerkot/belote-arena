@@ -11,15 +11,21 @@ declare module 'express-serve-static-core' {
 }
 
 export interface ApiHooks {
+  /** Joueurs connectés et en partie à l'instant. */
+  live(): { online: number; playing: number };
   /** Le joueur est-il en pleine partie ? (on refuse alors de supprimer le compte) */
   isPlaying(uid: number): boolean;
   /** Après suppression d'un compte : déconnecter ses sockets, prévenir ses anciens amis. */
   onDeleted(uid: number, formerFriends: number[]): void;
 }
 
-export function apiRouter(store: Store, tokens: Tokens, hooks?: ApiHooks) {
+export function apiRouter(store: Store, tokens: Tokens, hooks?: ApiHooks, admins: string[] = []) {
   const r = express.Router();
   const limiter = new RateLimiter(20, 10 * 60_000);
+  const hitLimiter = new RateLimiter(300, 10 * 60_000);
+  const adminSet = new Set(admins.map((a) => a.trim().toLowerCase()).filter(Boolean));
+  const isAdmin = (u: UserRow) => !u.is_guest && adminSet.has(u.username.toLowerCase());
+  const me = (u: UserRow) => ({ ...toPublicUser(u), ...(isAdmin(u) ? { isAdmin: true } : {}) });
 
   const auth = (req: Request, res: Response, next: NextFunction) => {
     const h = req.headers.authorization ?? '';
@@ -30,10 +36,24 @@ export function apiRouter(store: Store, tokens: Tokens, hooks?: ApiHooks) {
     next();
   };
 
-  const session = (user: UserRow) => ({ token: tokens.sign(user.id), user: toPublicUser(user), ratings: store.ratings(user.id) });
+  const session = (user: UserRow) => ({ token: tokens.sign(user.id), user: me(user), ratings: store.ratings(user.id) });
 
   r.get('/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Fréquentation anonyme : un identifiant aléatoire par navigateur, compté une fois par jour.
+  r.post('/hit', (req, res) => {
+    const { vid, event } = req.body ?? {};
+    if (typeof vid !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(vid)) return res.sendStatus(400);
+    if (!hitLimiter.allow(`hit:${req.ip}`)) return res.sendStatus(429);
+    store.hit(vid, event === 'practice' ? 'practice' : 'visit');
+    res.sendStatus(204);
+  });
+
+  r.get('/admin/stats', auth, (req, res) => {
+    if (!isAdmin(req.user!)) return res.status(403).json({ error: 'Réservé à l’éditeur du site' });
+    res.json({ ...store.adminStats(), live: hooks?.live() ?? { online: 0, playing: 0 } });
   });
 
   r.post('/auth/register', (req, res) => {
@@ -92,7 +112,8 @@ export function apiRouter(store: Store, tokens: Tokens, hooks?: ApiHooks) {
   });
 
   r.get('/me', auth, (req, res) => {
-    res.json({ user: toPublicUser(req.user!), ratings: store.ratings(req.user!.id) });
+    store.markActive(req.user!.id);
+    res.json({ user: me(req.user!), ratings: store.ratings(req.user!.id) });
   });
 
   r.get('/leaderboard', (req, res) => {

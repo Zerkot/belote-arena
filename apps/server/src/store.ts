@@ -41,6 +41,17 @@ export interface GameRecordInput {
 
 const DAY = 86_400_000;
 
+/** Jour calendaire à Paris, « AAAA-MM-JJ ». */
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const dayKey = (t: number = Date.now()) => dayFmt.format(t);
+
+export interface AdminStats {
+  generatedAt: number;
+  days: { day: string; visitors: number; players: number; signups: number; online: number; practice: number }[];
+  periods: Record<'today' | 'week' | 'month', { visitors: number; players: number; signups: number; online: number; practice: number; loyal: number }>;
+  totals: { accounts: number; guests: number; games: number };
+}
+
 export class Store {
   constructor(private db: DB) {}
 
@@ -81,6 +92,80 @@ export class Store {
 
   touch(id: number) {
     this.db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(Date.now(), id);
+    this.markActive(id);
+  }
+
+  // ---------------- Fréquentation
+
+  /** Le joueur a été actif aujourd'hui. */
+  markActive(id: number) {
+    this.db.prepare('INSERT OR IGNORE INTO activity (day, user_id) VALUES (?, ?)').run(dayKey(), id);
+  }
+
+  /** Visite anonyme (identifiant aléatoire du navigateur) ou évènement compté (partie contre l'IA). */
+  hit(vid: string, event: 'visit' | 'practice') {
+    const day = dayKey();
+    this.db.prepare('INSERT OR IGNORE INTO visits (day, vid) VALUES (?, ?)').run(day, vid);
+    if (event === 'practice') {
+      this.db.prepare('INSERT INTO daily_counts (day, key, n) VALUES (?, ?, 1) ON CONFLICT(day, key) DO UPDATE SET n = n + 1').run(day, 'practice');
+    }
+  }
+
+  /** On ne garde les visites anonymes que 90 jours. */
+  pruneVisits() {
+    this.db.prepare('DELETE FROM visits WHERE day < ?').run(dayKey(Date.now() - 90 * DAY));
+  }
+
+  adminStats(): AdminStats {
+    const now = Date.now();
+    const keys = Array.from({ length: 30 }, (_, i) => dayKey(now - (29 - i) * DAY));
+    const from = keys[0]!;
+    const count = (sql: string, ...args: (string | number)[]) => (this.db.prepare(sql).get(...args) as { n: number }).n;
+    const byDay = (sql: string) => new Map((this.db.prepare(sql).all(from) as { day: string; n: number }[]).map((r) => [r.day, r.n]));
+    const visitors = byDay('SELECT day, COUNT(*) AS n FROM visits WHERE day >= ? GROUP BY day');
+    const players = byDay('SELECT day, COUNT(*) AS n FROM activity WHERE day >= ? GROUP BY day');
+    const practice = byDay("SELECT day, n FROM daily_counts WHERE key = 'practice' AND day >= ?");
+    const signups = new Map<string, number>();
+    for (const r of this.db.prepare('SELECT created_at AS t FROM users WHERE is_guest = 0 AND created_at >= ?').all(now - 31 * DAY) as { t: number }[]) {
+      const d = dayKey(r.t);
+      signups.set(d, (signups.get(d) ?? 0) + 1);
+    }
+    const online = new Map<string, number>();
+    for (const r of this.db.prepare('SELECT ended_at AS t FROM games WHERE ended_at >= ?').all(now - 31 * DAY) as { t: number }[]) {
+      const d = dayKey(r.t);
+      online.set(d, (online.get(d) ?? 0) + 1);
+    }
+    const days = keys.map((day) => ({
+      day,
+      visitors: visitors.get(day) ?? 0,
+      players: players.get(day) ?? 0,
+      signups: signups.get(day) ?? 0,
+      online: online.get(day) ?? 0,
+      practice: practice.get(day) ?? 0,
+    }));
+    const period = (n: number) => {
+      const since = keys[30 - n]!;
+      const sum = (k: 'signups' | 'online' | 'practice') => days.slice(30 - n).reduce((s, d) => s + d[k], 0);
+      return {
+        visitors: count('SELECT COUNT(DISTINCT vid) AS n FROM visits WHERE day >= ?', since),
+        players: count('SELECT COUNT(DISTINCT user_id) AS n FROM activity WHERE day >= ?', since),
+        signups: sum('signups'),
+        online: sum('online'),
+        practice: sum('practice'),
+        // Visiteurs revenus au moins 2 jours différents sur la période
+        loyal: count('SELECT COUNT(*) AS n FROM (SELECT vid FROM visits WHERE day >= ? GROUP BY vid HAVING COUNT(*) >= 2)', since),
+      };
+    };
+    return {
+      generatedAt: now,
+      days,
+      periods: { today: period(1), week: period(7), month: period(30) },
+      totals: {
+        accounts: count('SELECT COUNT(*) AS n FROM users WHERE is_guest = 0'),
+        guests: count('SELECT COUNT(*) AS n FROM users WHERE is_guest = 1'),
+        games: count('SELECT COUNT(*) AS n FROM games'),
+      },
+    };
   }
 
   // ---------------- Cotes

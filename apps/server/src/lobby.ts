@@ -160,6 +160,10 @@ export class Lobby {
     });
   }
 
+  markConnectedActive() {
+    for (const uid of this.sockets.keys()) this.store.markActive(uid);
+  }
+
   isPlaying(uid: number) {
     return !!this.roomOf(uid);
   }

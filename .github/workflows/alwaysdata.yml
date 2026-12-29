@@ -20,6 +20,7 @@ jobs:
       API_TOKEN: ${{ secrets.ALWAYSDATA_API_TOKEN }}
       SITE_ID: ${{ secrets.ALWAYSDATA_SITE_ID }}
       SSH_HOST: ${{ secrets.ALWAYSDATA_SSH_HOST }}
+      ADMIN_USERS: ${{ vars.ADMIN_USERS }}
     steps:
       - id: check
         run: |
@@ -43,6 +44,8 @@ jobs:
           HOST="${SSH_HOST:-ssh-$ACCOUNT.alwaysdata.net}"
           SSH="sshpass -e ssh -o StrictHostKeyChecking=accept-new"
           rm -rf out && mkdir -p out && cp apps/server/dist/server.js out/ && cp -r apps/web/dist out/web
+          # Pseudos qui voient la page Statistiques (variable GitHub ADMIN_USERS)
+          printf '%s' "$ADMIN_USERS" > out/admins.txt
           # data/ (la base : comptes, cotes) n'est jamais touché.
           sshpass -e rsync -az --delete --exclude data/ -e "ssh -o StrictHostKeyChecking=accept-new" out/ "$ACCOUNT@$HOST:capot/"
           $SSH "$ACCOUNT@$HOST" 'mkdir -p capot/data && ls capot'

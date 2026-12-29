@@ -16,6 +16,8 @@ export interface AppOptions {
   webDist?: string;
   /** Adresse publique du site (https://…), pour le référencement. Sinon déduite de la requête. */
   publicUrl?: string;
+  /** Pseudos qui ont accès à la page Statistiques (variable ADMIN_USERS, séparés par des virgules). */
+  admins?: string[];
   lobby?: LobbyOptions;
 }
 
@@ -47,8 +49,8 @@ export function createApp(opts: AppOptions) {
     next();
   });
   // Branchés sur le lobby une fois celui-ci créé (plus bas)
-  const hooks: ApiHooks = { isPlaying: () => false, onDeleted: () => {} };
-  app.use('/api', apiRouter(store, tokens, hooks));
+  const hooks: ApiHooks = { isPlaying: () => false, onDeleted: () => {}, live: () => ({ online: 0, playing: 0 }) };
+  app.use('/api', apiRouter(store, tokens, hooks, opts.admins));
 
   // Référencement : robots.txt, sitemap.xml et page d'accueil avec l'adresse publique.
   const siteUrl = (req: express.Request) =>
@@ -91,6 +93,14 @@ export function createApp(opts: AppOptions) {
   const lobby = new Lobby(io, store, opts.lobby);
   hooks.isPlaying = (uid) => lobby.isPlaying(uid);
   hooks.onDeleted = (uid, friends) => lobby.dropUser(uid, friends);
+  hooks.live = () => lobby.onlineStats();
+  store.pruneVisits();
+  // Joueurs restés connectés après minuit : comptés aussi le nouveau jour ; ménage des visites
+  const activeTimer = setInterval(() => {
+    lobby.markConnectedActive();
+    store.pruneVisits();
+  }, 10 * 60_000);
+  activeTimer.unref();
   io.on('connection', (socket) => lobby.onConnection(socket, socket.data.user));
 
   return {
@@ -100,6 +110,7 @@ export function createApp(opts: AppOptions) {
     store,
     lobby,
     close: () => {
+      clearInterval(activeTimer);
       lobby.close();
       io.close();
       server.close();

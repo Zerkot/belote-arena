@@ -99,6 +99,29 @@ const MIGRATIONS: string[] = [
     SELECT user_id, mode, rating, rd, vol, games, wins, peak, last_game_at FROM ratings_merge;
   DROP TABLE ratings_merge;
   `,
+  // Statistiques de fréquentation (page réservée à l'éditeur) : joueurs actifs par jour,
+  // visiteurs anonymes par jour (identifiant aléatoire), compteurs du jour (parties contre l'IA…).
+  `
+  CREATE TABLE IF NOT EXISTS activity (
+    day TEXT NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (day, user_id)
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS visits (
+    day TEXT NOT NULL,
+    vid TEXT NOT NULL,
+    PRIMARY KEY (day, vid)
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS daily_counts (
+    day TEXT NOT NULL,
+    key TEXT NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, key)
+  ) WITHOUT ROWID;
+  INSERT OR IGNORE INTO activity (day, user_id)
+    SELECT DISTINCT date(g.ended_at / 1000 + 3600, 'unixepoch'), gp.user_id
+    FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.user_id IS NOT NULL;
+  `,
 ];
 
 function migrate(db: DB) {

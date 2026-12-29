@@ -3,6 +3,7 @@ import { MODES, ModeId } from '@belote/engine';
 import { LocalGame, LocalSave, TableSetup, setupFromLevel } from './game/local';
 import { OnlineGame } from './game/online';
 import { net } from './net';
+import { hit } from './api';
 import { go, safeStorage, store } from './state';
 
 const LOCAL_KEY = 'ba.local';
@@ -49,6 +50,7 @@ function attachLocal(g: LocalGame) {
 export function startPractice(setup: TableSetup, modeId: ModeId = 'blitz') {
   store.get().game?.leave();
   pendingHot = null;
+  hit('practice');
   attachLocal(new LocalGame(setup, MODES[modeId]));
 }
 
