@@ -51,3 +51,30 @@ jobs:
         run: |
           curl -fsS -X POST --basic --user "$API_TOKEN account=$ACCOUNT:" "https://api.alwaysdata.com/v1/site/$SITE_ID/restart/"
           echo "Site redémarré."
+      - name: Vérification du site
+        if: steps.check.outputs.skip != '1'
+        run: |
+          HOST="${SSH_HOST:-ssh-$ACCOUNT.alwaysdata.net}"
+          SSH="sshpass -e ssh -o StrictHostKeyChecking=accept-new"
+          URL="https://$ACCOUNT.alwaysdata.net/api/health"
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$URL" || true)
+            if [ "$code" = "200" ]; then echo "Le site répond ($URL)."; exit 0; fi
+            sleep 5
+          done
+          echo "::error::Le site ne répond pas (code $code). Diagnostic :"
+          if [ -n "$API_TOKEN" ] && [ -n "$SITE_ID" ]; then
+            echo "--- Réglages du site sur alwaysdata"
+            curl -fsS --basic --user "$API_TOKEN account=$ACCOUNT:" "https://api.alwaysdata.com/v1/site/$SITE_ID/" \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); [print(f"{k}: {d.get(k)!r}") for k in ("type","command","working_directory","environment","nodejs_version","addresses")]' || true
+          fi
+          $SSH "$ACCOUNT@$HOST" '
+            echo "--- Node par défaut : $(node -v 2>&1)"
+            echo "--- Node 22 : $(NODEJS_VERSION=22 node -v 2>&1)"
+            echo "--- Fichiers"; ls -la capot capot/data
+            echo "--- Lancement d essai (6 s)"
+            cd capot && NODEJS_VERSION=22 PORT=0 WEB_DIST=web timeout 6 node --disable-warning=ExperimentalWarning server.js; echo "code de sortie : $?"
+            echo "--- Journaux alwaysdata récents"
+            find ~/admin/logs -type f -mmin -30 2>/dev/null | head -10 | while read f; do echo "== $f"; tail -n 25 "$f"; done
+          ' || true
+          exit 1
