@@ -1,6 +1,6 @@
 // Démarrer / reprendre / quitter une partie.
-import { BotLevel, MODES, Variant } from '@belote/engine';
-import { LocalGame, LocalSave } from './game/local';
+import { MODES, Variant } from '@belote/engine';
+import { LocalGame, LocalSave, TableSetup, setupFromLevel } from './game/local';
 import { OnlineGame } from './game/online';
 import { net } from './net';
 import { go, safeStorage, store } from './state';
@@ -46,10 +46,10 @@ function attachLocal(g: LocalGame) {
   go('game');
 }
 
-export function startPractice(level: BotLevel, variant: Variant = 'belote') {
+export function startPractice(setup: TableSetup, variant: Variant = 'belote') {
   store.get().game?.leave();
   pendingHot = null;
-  attachLocal(new LocalGame(level, variant === 'coinche' ? MODES['coinche-rapide'] : MODES.rapide));
+  attachLocal(new LocalGame(setup, variant === 'coinche' ? MODES['coinche-rapide'] : MODES.rapide));
 }
 
 export function resumeLocal() {
@@ -57,7 +57,7 @@ export function resumeLocal() {
   if (!s) return;
   pendingHot = null;
   store.get().game?.leave();
-  attachLocal(new LocalGame(s.level, s.mode, s));
+  attachLocal(new LocalGame(s.setup ?? setupFromLevel(s.level ?? 'normal'), s.mode, s));
 }
 
 export function exitGame() {
@@ -78,9 +78,9 @@ export function exitGame() {
 export function replay() {
   const g = store.get().game;
   if (g instanceof LocalGame) {
-    const level = g.level;
+    const { setup, mode } = g;
     exitGame();
-    startPractice(level);
+    startPractice(setup, mode.variant ?? 'belote');
     return;
   }
   if (g instanceof OnlineGame) {

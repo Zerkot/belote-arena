@@ -9,6 +9,8 @@ import { CardBack, CardFace, CardTile, SuitIcon, TrumpIcon, cardName } from './C
 import { DealLayer, useDealAnimation } from './deal';
 import { useTicker } from './ticker';
 import { AnnounceOverlay, groupNames } from './AnnounceOverlay';
+import { charById } from './characters';
+import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { store } from '../state';
 import { GearIcon } from '../screens/Settings';
 import { isMuted, playBeloteSound, playCardSound, playChipsSound, playLoseSound, playTurnSound, playWinSound, setMuted, setTableMusic } from '../sound';
@@ -747,8 +749,10 @@ function SeatBadge({
   return (
     <div className={`seat ${pos}${active ? ' active' : ''}${!player.connected ? ' away' : ''}`}>
       <div className="avatar-wrap">
-        <div className="avatar" style={{ background: avatarColor(player.name) }}>
-          {player.isBot ? (
+        <div className={`avatar${player.avatar ? ' char' : ''}`} style={player.avatar ? undefined : { background: avatarColor(player.name) }}>
+          {player.avatar && charById(player.avatar) ? (
+            <CharacterAvatar c={charById(player.avatar)!} size="100%" round={false} />
+          ) : player.isBot ? (
             <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true">
               <rect x="5" y="8" width="14" height="11" rx="3" fill="currentColor" />
               <circle cx="9.5" cy="13" r="1.6" fill="#0c3b2e" />

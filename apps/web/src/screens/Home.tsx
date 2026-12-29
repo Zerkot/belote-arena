@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { BotLevel, Card, LeaderboardEntry, MODES, ModeId, VARIANT_NAME, modeLabel, modesOf, tierFor } from '@belote/engine';
+import { Card, LeaderboardEntry, MODES, ModeId, VARIANT_NAME, modeLabel, modesOf, tierFor } from '@belote/engine';
 import { api } from '../api';
 import { net } from '../net';
 import { DEMO, go, store, useApp } from '../state';
 import { CardFace } from '../game/Card';
-import { BOT_LEVELS, loadPractice } from '../game/practice';
+import { loadPractice } from '../game/practice';
+import { CHARACTERS } from '../game/characters';
+import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { RatingValue, TierBadge } from '../ui/Tier';
-import { hasLocalSave, resumeLocal, startPractice } from '../launch';
+import { hasLocalSave, resumeLocal } from '../launch';
 import { VariantSwitch } from '../ui/VariantSwitch';
 import { sameSpeedIn } from '../state';
 import { ModeIcon } from '../game/Table';
@@ -103,11 +105,18 @@ export function Home() {
           )}
           {DEMO ? (
             <>
-              <button className="cc-btn primary" onClick={() => startPractice('normal', variant)}>
+              <div className="cc-btn disabled" aria-disabled="true">
+                <BigIcon k="online" />
+                <span>
+                  <b>Jouer en ligne · classé</b>
+                  <small>L'ELO ne compte qu'en multijoueur : disponible dans l'application en ligne</small>
+                </span>
+              </div>
+              <button className="cc-btn primary" onClick={() => go('bots')}>
                 <BigIcon k="bot" />
                 <span>
                   <b>Jouer contre l'IA</b>
-                  <small>Entraînement hors-ligne · sans ELO</small>
+                  <small>Choisis tes personnages, de 200 à 2000 Elo</small>
                 </span>
               </button>
               {hasLocalSave() && (
@@ -119,13 +128,6 @@ export function Home() {
                   </span>
                 </button>
               )}
-              <div className="cc-btn disabled" aria-disabled="true">
-                <BigIcon k="online" />
-                <span>
-                  <b>Jouer en ligne · classé</b>
-                  <small>L'ELO ne compte qu'en multijoueur : disponible dans l'application en ligne</small>
-                </span>
-              </div>
             </>
           ) : (
             <>
@@ -143,11 +145,11 @@ export function Home() {
                   <small>En ligne, non classée</small>
                 </span>
               </button>
-              <button className="cc-btn" onClick={() => startPractice('normal', variant)}>
+              <button className="cc-btn" onClick={() => go('bots')}>
                 <BigIcon k="bot" />
                 <span>
                   <b>Jouer contre l'IA</b>
-                  <small>Entraînement · sans ELO</small>
+                  <small>Choisis tes personnages, de 200 à 2000 Elo · sans changer ta cote</small>
                 </span>
               </button>
               {session && !session.user.isGuest && myRating(mode) && (
@@ -163,19 +165,22 @@ export function Home() {
 
       <section className="band grid-2">
         <div className="panel">
-          <h2>Jouer contre l'IA · {VARIANT_NAME[variant]}</h2>
+          <div className="panel-head">
+            <h2>Les personnages · {VARIANT_NAME[variant]}</h2>
+            <button className="link" onClick={() => go('bots')}>
+              Composer ma table
+            </button>
+          </div>
           <p className="muted">
-            Hors-ligne, sans chrono et sans ELO : la cote ne bouge qu'en multijoueur classé.
+            Dix adversaires, de 250 à 2000 Elo. Règle le niveau de chacun, même de ton partenaire. Ta cote ne bouge pas contre l'IA.
             {practice.games > 0 && ` ${practice.games} partie${practice.games > 1 ? 's' : ''} jouée${practice.games > 1 ? 's' : ''}, ${practice.wins} gagnée${practice.wins > 1 ? 's' : ''}.`}
           </p>
-          <div className="levels">
-            {BOT_LEVELS.map((l) => (
-              <button key={l.id} className={`level lv-${l.id}`} onClick={() => startPractice(l.id as BotLevel, variant)}>
-                <span className="lv-av" aria-hidden="true">
-                  <BigIcon k="bot" />
-                </span>
-                <b>{l.name}</b>
-                <span>{l.blurb}</span>
+          <div className="char-strip">
+            {CHARACTERS.map((c) => (
+              <button key={c.id} className="char-chip" onClick={() => go('bots')} title={c.blurb}>
+                <CharacterAvatar c={c} size={56} />
+                <b>{c.name}</b>
+                <small>{c.elo}</small>
               </button>
             ))}
           </div>

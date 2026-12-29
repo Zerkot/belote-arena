@@ -9,6 +9,7 @@ import { exitGame, replay } from './launch';
 import { Home } from './screens/Home';
 import { Leaderboard } from './screens/Leaderboard';
 import { Profile } from './screens/Profile';
+import { BotsSetup } from './screens/BotsSetup';
 import { Friends, InviteBanner } from './screens/Friends';
 import { AuthDialog } from './screens/AuthDialog';
 import { PrivateLobbyDialog, QueueOverlay } from './screens/Overlays';
@@ -116,7 +117,7 @@ export function App() {
         )}
       </nav>
       <div className="app-main">
-        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : <Home />}
+        {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : screen === 'bots' ? <BotsSetup /> : <Home />}
         <footer className="foot band">
           <span>Capot · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
         </footer>

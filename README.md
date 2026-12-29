@@ -15,7 +15,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
   - Pendant les enchères, une seule ligne dit **qui a fait la dernière enchère** (partenaire ou adversaire) et laquelle ; la bulle de chaque joueur rappelle ce qu'il a dit.
   - Distribution animée par paquets, en arc et sans à-coup ; ta main s'étale depuis le centre au fil des paquets (3-2-3, 3-3-2 ou 2-3-3 en coinche, 3-2 ou 2-3 puis le complément en belote). Le serveur attend la fin de l'animation.
   - Contrat réussi si l'attaque, belote et annonces comprises, atteint son contrat et fait plus que la défense (capot annoncé : tous les plis). Réussi : contrat + points faits. Coinché : contrat × 2 (ou × 4) + 160. Chuté : la défense marque 160 + contrat × multiplicateur.
-- IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître (deux niveaux de jeu, trois profils d'enchères).
+- IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître. Sa force se règle par un Elo de 200 à 2000 : en dessous, elle joue des cartes au hasard, oublie les plis passés, ne repère pas les coupes et se trompe aux enchères.
 
 **La compétition**
 - **Glicko-2**, l'algorithme utilisé par les grands sites d'échecs : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
@@ -42,7 +42,11 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - **Amis** : ajoute un joueur par son pseudo ou depuis son profil, accepte ou refuse les demandes, vois qui est en ligne ou en partie.
 - **Parties entre amis** : invite un ami en un clic (variante et cadence au choix) ; il reçoit une invitation à rejoindre ta table privée. Depuis une table privée, tu peux aussi inviter tes amis en ligne.
 - Tables privées avec code à 5 lettres, complétées par l'IA si besoin.
-- Entraînement hors-ligne contre l'IA, **sans ELO** : la cote ne bouge qu'en multijoueur classé.
+- Entraînement contre l'IA, **sans toucher à ta cote** (elle ne bouge qu'en multijoueur classé) :
+  - dix personnages illustrés, de Léo (250) au Professeur (2000) ;
+  - tu règles l'Elo de chacun des trois autres joueurs, partenaire compris (par exemple partenaire à 1200, adversaires à 300 et 600) ;
+  - le profil montre un « niveau estimé contre l'IA », calculé comme un Elo, et ton bilan contre chaque personnage.
+- Profil : courbe de cote interactive (7 j, 30 j, 3 mois, tout), avec rangs en couleur, record, plus bas et variation.
 - Interface façon site d'échecs : barre latérale, gros boutons verts en relief, cartes de joueur avec pendule (case blanche pour celui qui joue, rouge sous 5 s), et sur grand écran un panneau qui liste les plis comme une liste de coups.
 - Le jeu tourne dans le sens des aiguilles d'une montre : après toi, c'est le joueur à ta gauche.
 

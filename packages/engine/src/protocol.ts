@@ -13,6 +13,8 @@ export interface SeatPlayer {
   connected: boolean;
   rating: number | null;
   rd: number | null;
+  /** Personnage illustré (IA d'entraînement). */
+  avatar?: string;
   /** Variation de cote si victoire / défaite (parties classées uniquement). */
   preview?: { win: number; loss: number };
 }

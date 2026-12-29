@@ -1,17 +1,37 @@
 // Partie hors-ligne : le moteur et l'IA tournent dans le navigateur.
 import {
-  Action, BotLevel, GameMode, GameOverInfo, GameState, RoomMeta, actorToPlay, advance, applyAction, botAction,
+  Action, BotLevel, GameMode, LEVEL_ELO, GameOverInfo, GameState, RoomMeta, actorToPlay, advance, applyAction, botAction,
   announcePause, createGame, dealDuration, viewFor,
 } from '@belote/engine';
 import type { GameSnapshot, GameSource } from './source';
-import { addPracticeStats, loadPractice, savePractice } from './practice';
+import { addPracticeStats, loadPractice, savePractice, updateLevel } from './practice';
+import { characterFor, charById } from './characters';
 
-const NAMES = ['Marcel', 'Josette', 'Raymond', 'Ginette', 'Lucien', 'Paulette', 'Gaston', 'Simone'];
+/** Une IA à la table : un personnage et sa cote Elo. */
+export interface BotSeat {
+  char: string;
+  elo: number;
+}
+/** Les 3 IA, par siège : 1 = à ta gauche, 2 = ton partenaire, 3 = à ta droite. */
+export type TableSetup = [null, BotSeat, BotSeat, BotSeat];
+
+export function setupFromLevel(level: BotLevel): TableSetup {
+  const elo = LEVEL_ELO[level];
+  const taken: string[] = [];
+  const seat = (): BotSeat => {
+    const c = characterFor(elo, taken);
+    taken.push(c.id);
+    return { char: c.id, elo };
+  };
+  return [null, seat(), seat(), seat()];
+}
 const T = { trickEnd: 1600, handEnd: 5000, allPassed: 2000, botMin: 950, botMax: 1700 };
 
 export interface LocalSave {
   state: GameState;
-  level: BotLevel;
+  /** Anciennes sauvegardes : un seul niveau pour les 3 IA. */
+  level?: BotLevel;
+  setup?: TableSetup;
   mode: GameMode;
   names: string[];
   id: string;
@@ -30,7 +50,10 @@ export class LocalGame implements GameSource {
   private dealShown = 0;
   private callShown = 0;
 
-  constructor(readonly level: BotLevel, readonly mode: GameMode, saved?: LocalSave) {
+  readonly setup: TableSetup;
+
+  constructor(setup: TableSetup, readonly mode: GameMode, saved?: LocalSave) {
+    this.setup = saved?.setup ?? (saved?.level ? setupFromLevel(saved.level) : setup);
     if (saved) {
       this.state = saved.state;
       // Sauvegarde d'une version précédente : champs ajoutés depuis
@@ -44,15 +67,14 @@ export class LocalGame implements GameSource {
       this.id = saved.id;
     } else {
       this.state = createGame({ targetScore: mode.targetScore, variant: mode.variant ?? 'belote' }, Math.random);
-      const pool = NAMES.slice().sort(() => Math.random() - 0.5);
-      this.names = [loadPractice().name, pool[0]!, pool[1]!, pool[2]!];
+      this.names = [loadPractice().name, ...this.setup.slice(1).map((b) => charById(b!.char)?.name ?? 'IA')];
       this.id = `local-${Date.now()}`;
     }
     this.step();
   }
 
   save(): LocalSave {
-    return { state: this.state, level: this.level, mode: this.mode, names: this.names, id: this.id };
+    return { state: this.state, setup: this.setup, mode: this.mode, names: this.names, id: this.id };
   }
 
   get() {
@@ -70,15 +92,20 @@ export class LocalGame implements GameSource {
       roomId: this.id,
       kind: 'practice',
       mode: this.mode.id,
-      players: this.names.map((name, seat) => ({
-        seat,
-        name: seat === 0 ? name : `${name} (IA)`,
-        userId: null,
-        isBot: seat !== 0,
-        connected: true,
-        rating: null,
-        rd: null,
-      })),
+      players: this.names.map((name, seat) => {
+        const bot = this.setup[seat];
+        return {
+          seat,
+          name,
+          userId: null,
+          isBot: seat !== 0,
+          connected: true,
+          // L'Elo affiché d'un personnage règle sa force ; il ne bouge pas et ne change pas ta cote.
+          rating: bot ? bot.elo : null,
+          rd: null,
+          avatar: bot?.char,
+        };
+      }),
       mySeat: 0,
       turnDeadline: null,
       turnSeconds: this.mode.turnSeconds,
@@ -128,7 +155,7 @@ export class LocalGame implements GameSource {
     if (actor !== 0) {
       const d = T.botMin + Math.random() * (T.botMax - T.botMin);
       this.timer = setTimeout(() => {
-        applyAction(this.state, actor, botAction(viewFor(this.state, actor, { history: true }), this.level));
+        applyAction(this.state, actor, botAction(viewFor(this.state, actor, { history: true }), this.setup[actor]!.elo));
         this.step();
       }, d);
     }
@@ -159,6 +186,17 @@ export class LocalGame implements GameSource {
     p.games++;
     if (winner === 0) p.wins++;
     addPracticeStats(p, this.state.history, 0);
+    // Bilan contre chaque personnage adverse (sièges 1 et 3)
+    p.vs ??= {};
+    for (const s of [1, 3]) {
+      const b = this.setup[s]!;
+      const r = (p.vs[b.char] ??= { w: 0, l: 0, best: 0 });
+      if (winner === 0) {
+        r.w++;
+        r.best = Math.max(r.best, b.elo);
+      } else r.l++;
+    }
+    updateLevel(p, this.setup[2]!.elo, (this.setup[1]!.elo + this.setup[3]!.elo) / 2, winner === 0);
     savePractice(p);
     this.over = {
       roomId: this.id,

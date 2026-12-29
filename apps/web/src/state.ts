@@ -8,7 +8,7 @@ export const DEMO = import.meta.env.MODE === 'demo';
 /** URL du serveur. Vide = même origine (web). Obligatoire pour l'appli mobile Capacitor. */
 export const SERVER_URL: string = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? '';
 
-export type Screen = 'home' | 'game' | 'leaderboard' | 'profile' | 'friends';
+export type Screen = 'home' | 'game' | 'leaderboard' | 'profile' | 'friends' | 'bots';
 
 export interface Session {
   token: string;

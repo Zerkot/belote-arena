@@ -1,5 +1,5 @@
 // Profil d'entraînement hors-ligne : cote Glicko-2 contre l'IA, gardée dans le navigateur.
-import { BotLevel, DEFAULT_RATING, HandResult, Rating, teamOf } from '@belote/engine';
+import { DEFAULT_RATING, HandResult, Rating, teamOf } from '@belote/engine';
 import { safeStorage } from '../state';
 
 export interface PracticeProfile {
@@ -10,13 +10,33 @@ export interface PracticeProfile {
   peak: number;
   history: { t: number; rating: number }[];
   stats: { hands: number; takes: number; takesMade: number; capots: number; belotes: number; tricks: number };
+  /** Bilan contre chaque personnage adverse : victoires, défaites, plus haut Elo battu. */
+  vs?: Record<string, { w: number; l: number; best: number }>;
+  /** Niveau estimé contre l'IA (pas une cote classée) et son évolution, partie après partie. */
+  level?: number;
+  levelHistory?: { t: number; rating: number }[];
 }
 
-export const BOT_LEVELS: { id: BotLevel; name: string; rating: number; blurb: string }[] = [
-  { id: 'easy', name: 'Débutant', rating: 1150, blurb: 'Joue souvent au hasard' },
-  { id: 'normal', name: 'Confirmé', rating: 1450, blurb: 'Compte les cartes, coupe juste' },
-  { id: 'hard', name: 'Expert', rating: 1600, blurb: 'Prend plus de risques' },
-];
+export const LEVEL_START = 800;
+
+/**
+ * Niveau estimé façon Elo : ton équipe vaut la moyenne de ton niveau et de celui de ton partenaire,
+ * comparée à la moyenne des deux adversaires. Ta part de l'écart compte double (tu es la moitié de l'équipe).
+ */
+export function updateLevel(p: PracticeProfile, partnerElo: number, oppAvg: number, won: boolean) {
+  const before = p.level ?? LEVEL_START;
+  const n = p.levelHistory?.length ?? 0;
+  if (!p.levelHistory?.length) p.levelHistory = [{ t: Date.now() - 1, rating: before }];
+  const team = (before + partnerElo) / 2;
+  const expected = 1 / (1 + 10 ** ((oppAvg - team) / 400));
+  const k = n < 10 ? 48 : 24;
+  const after = Math.max(100, Math.min(2600, Math.round(before + 2 * k * ((won ? 1 : 0) - expected))));
+  p.level = after;
+  p.levelHistory!.push({ t: Date.now(), rating: after });
+  if (p.levelHistory!.length > 1000) p.levelHistory!.splice(1, p.levelHistory!.length - 1000);
+  return after - before;
+}
+
 
 const KEY = 'ba.practice';
 

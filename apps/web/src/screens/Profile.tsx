@@ -3,7 +3,9 @@ import { DEFAULT_RATING, MODES, MODE_IDS, ModeId, ProfileResponse, UserStats, mo
 import { api } from '../api';
 import { net } from '../net';
 import { DEMO, go, useApp } from '../state';
-import { loadPractice } from '../game/practice';
+import { LEVEL_START, loadPractice } from '../game/practice';
+import { CHARACTERS, eloLabel } from '../game/characters';
+import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { RatingChart } from '../ui/RatingChart';
 import { RatingDelta, RatingValue, TierBadge, TierProgress } from '../ui/Tier';
 
@@ -31,6 +33,7 @@ export function Profile() {
 
   const own = !name || name === session?.user.username;
   const practice = loadPractice();
+  const beaten = CHARACTERS.filter((c) => practice.vs?.[c.id]?.w).length;
 
   return (
     <main className="page band">
@@ -72,7 +75,7 @@ export function Profile() {
                 })}
               </div>
               <div className="panel">
-                <h2>Évolution · {modeLabel(mode)}</h2>
+                <h2>Évolution {own ? "de ta cote" : "de la cote"} · {modeLabel(mode)}</h2>
                 <RatingChart points={withStart(data.history.filter((h) => h.mode === mode))} />
               </div>
               <StatsGrid stats={data.stats} games={data.ratings.reduce((s, r) => s + r.games, 0)} wins={data.ratings.reduce((s, r) => s + r.wins, 0)} label="Parties classées" />
@@ -112,11 +115,45 @@ export function Profile() {
             <h1>{DEMO ? 'Ton profil' : 'Entraînement'}</h1>
           </div>
           <div className="panel">
-            <h2>Contre l'IA</h2>
+            <div className="panel-head">
+              <h2>Niveau estimé contre l'IA</h2>
+              <span className="lvl-now">
+                <b>{practice.level ?? LEVEL_START}</b> <small>{eloLabel(practice.level ?? LEVEL_START)}</small>
+              </span>
+            </div>
             <p className="muted">
-              {plural(practice.games, 'partie')} · {Math.round((100 * practice.wins) / Math.max(1, practice.games))}% de victoires. Pas d'ELO contre l'IA : ta cote ne se joue qu'en
-              multijoueur classé{DEMO ? ', dans la version en ligne' : ''}.
+              Calculé comme un Elo à partir du niveau des personnages que tu bats ou qui te battent. Ce n'est pas ta cote : elle ne se joue qu'en multijoueur
+              classé{DEMO ? ', dans la version en ligne' : ''}.
             </p>
+            <RatingChart points={practice.levelHistory ?? []} empty="Joue une partie contre l'IA pour voir ton niveau évoluer." />
+          </div>
+          <div className="panel">
+            <div className="panel-head">
+              <h2>Tes adversaires</h2>
+              <button className="link" onClick={() => go('bots')}>
+                Composer une table
+              </button>
+            </div>
+            <p className="muted">
+              {plural(practice.games, 'partie')} · {Math.round((100 * practice.wins) / Math.max(1, practice.games))}% de victoires · {beaten} personnage{beaten > 1 ? 's' : ''} battu
+              {beaten > 1 ? 's' : ''} sur {CHARACTERS.length}
+            </p>
+            <div className="vs-grid">
+              {CHARACTERS.map((c) => {
+                const r = practice.vs?.[c.id];
+                return (
+                  <div key={c.id} className={`vs-card${r?.w ? ' won' : ''}${r ? '' : ' new'}`}>
+                    <CharacterAvatar c={c} size={48} />
+                    <span>
+                      <b>{c.name}</b>
+                      <small>{c.elo} Elo</small>
+                    </span>
+                    <span className="vs-rec">{r ? `${r.w} V · ${r.l} D` : 'Jamais affronté'}</span>
+                    {r?.w ? <span className="vs-star" title={`Battu, jusqu'à ${r.best} Elo`}>★</span> : null}
+                  </div>
+                );
+              })}
+            </div>
           </div>
           <StatsGrid stats={{ ...practice.stats, abandons: 0 }} games={practice.games} wins={practice.wins} label="Parties" />
         </>

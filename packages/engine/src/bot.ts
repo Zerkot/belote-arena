@@ -7,6 +7,52 @@ import { Action, CAPOT_VALUE, PlayerView, Seat, TrickCard, beats, partnerOf, tea
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
 
+/** Niveau d'une IA : un ancien niveau nommé, ou une cote Elo (200 à 2000). */
+export type BotStrength = BotLevel | number;
+
+export const BOT_ELO_MIN = 200;
+export const BOT_ELO_MAX = 2000;
+/** Correspondance des anciens niveaux (IA de secours en ligne, vieilles sauvegardes). */
+export const LEVEL_ELO: Record<BotLevel, number> = { easy: 500, normal: 1600, hard: 2000 };
+
+/** Ce que fait (ou rate) une IA d'un niveau donné. */
+export interface BotSkill {
+  elo: number;
+  /** Probabilité de jouer une carte au hasard parmi les cartes permises. */
+  randomPlay: number;
+  /** Nombre de plis passés dont l'IA se souvient (comptage des cartes). */
+  memory: number;
+  /** Déduit qui n'a plus d'une couleur (coupes, défausses). */
+  deduceVoids: boolean;
+  /** Amplitude de l'erreur d'évaluation aux enchères (en points d'évaluation). */
+  bidNoise: number;
+  bidThreshold: number;
+  coincheNoise: number;
+  bidMargin: number;
+  coincheBar: number;
+  capot: boolean;
+}
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+export function skillFor(strength: BotStrength = 'normal'): BotSkill {
+  const elo = Math.max(BOT_ELO_MIN, Math.min(BOT_ELO_MAX, typeof strength === 'number' ? strength : LEVEL_ELO[strength]));
+  const t = clamp01((elo - 200) / 1400); // 0 à 200, 1 à 1600
+  const u = clamp01((elo - 1600) / 400); // finesse des enchères, de 1600 à 2000
+  return {
+    elo,
+    randomPlay: elo >= 1600 ? 0 : 0.6 * Math.pow(1 - t, 1.5),
+    memory: elo < 600 ? 0 : elo < 1000 ? 1 : elo < 1400 ? 3 : 8,
+    deduceVoids: elo >= 900,
+    bidNoise: 22 * (1 - t),
+    bidThreshold: 42 - 2 * u,
+    coincheNoise: 30 * (1 - t),
+    bidMargin: 14 - 2 * u,
+    coincheBar: 66 - 6 * u,
+    capot: elo >= 1000,
+  };
+}
+
 const TRUMP_VALUE: Record<Rank, number> = { J: 20, '9': 14, A: 10, T: 8, K: 5, Q: 5, '8': 3, '7': 3 };
 
 /** Évalue une main de 6 cartes (5 + retourne) pour un atout donné. */
@@ -30,25 +76,24 @@ export function handValue(cards: Card[], trump: Suit): number {
   return v;
 }
 
-export const THRESHOLD: Record<BotLevel, number> = { easy: 44, normal: 42, hard: 40 };
-
-export function botAction(view: PlayerView, level: BotLevel = 'normal', rand: () => number = Math.random): Action {
+export function botAction(view: PlayerView, strength: BotStrength = 'normal', rand: () => number = Math.random): Action {
   const seat = view.seat!;
-  if (view.auctionOptions) return botAuction(view, seat, level, rand);
-  if (view.bidOptions) return botBid(view, seat, level, rand);
+  const skill = skillFor(strength);
+  if (view.auctionOptions) return botAuction(view, seat, skill, rand);
+  if (view.bidOptions) return botBid(view, seat, skill, rand);
   const legal = view.legal;
   if (!legal.length) throw new Error('Bot appelé hors de son tour');
   if (legal.length === 1) return { type: 'play', card: legal[0]! };
-  if (level === 'easy' && rand() < 0.45) return { type: 'play', card: legal[Math.floor(rand() * legal.length)]! };
-  return { type: 'play', card: choosePlay(view, seat) };
+  if (skill.randomPlay > 0 && rand() < skill.randomPlay) return { type: 'play', card: legal[Math.floor(rand() * legal.length)]! };
+  return { type: 'play', card: choosePlay(view, seat, skill) };
 }
 
-function botBid(view: PlayerView, seat: Seat, level: BotLevel, rand: () => number): Action {
+function botBid(view: PlayerView, seat: Seat, skill: BotSkill, rand: () => number): Action {
   const opts = view.bidOptions!;
   const turned = view.turned!;
   const cards = [...view.hand, turned];
-  let threshold = THRESHOLD[level];
-  if (level === 'easy') threshold += Math.round((rand() - 0.5) * 16);
+  let threshold = skill.bidThreshold;
+  if (skill.bidNoise) threshold += Math.round((rand() - 0.5) * 2 * skill.bidNoise);
   // Le partenaire du donneur prend un peu moins de risques s'il parle en premier
   if (opts.round === 1) {
     const v = handValue(cards, suitOf(turned));
@@ -116,7 +161,6 @@ export function coincheEstimate(hand: Card[], trump: Trump): number {
 
 /** Points espérés de l'attaque pour une estimation donnée (calibré par simulation). */
 export const COINCHE_CALIB: Record<'suit' | 'TA' | 'SA', [number, number]> = { suit: [54, 0.8], TA: [65, 0.46], SA: [65, 0.45] };
-export const BID_MARGIN: Record<BotLevel, number> = { easy: 8, normal: 14, hard: 12 };
 
 function expectedAttack(hand: Card[], trump: Trump, withAnnonces = true): number {
   const [base, slope] = COINCHE_CALIB[isSuit(trump) ? 'suit' : trump];
@@ -127,13 +171,13 @@ function expectedAttack(hand: Card[], trump: Trump, withAnnonces = true): number
 
 const TRUMP_CHOICES: readonly Trump[] = ['S', 'H', 'D', 'C', 'TA', 'SA'];
 
-function botAuction(view: PlayerView, seat: Seat, level: BotLevel, rand: () => number): Action {
+function botAuction(view: PlayerView, seat: Seat, skill: BotSkill, rand: () => number): Action {
   const opts = view.auctionOptions!;
   const c = view.contract;
   const hand = view.hand;
   const myTeam = teamOf(seat);
   const pass: Action = { type: 'pass' };
-  const noise = level === 'easy' ? (rand() - 0.5) * 30 : 0;
+  const noise = skill.coincheNoise ? (rand() - 0.5) * 2 * skill.coincheNoise : 0;
 
   if (opts.canSurcoinche) {
     const est = expectedAttack(hand, c!.trump) + noise;
@@ -143,7 +187,7 @@ function botAuction(view: PlayerView, seat: Seat, level: BotLevel, rand: () => n
   // Coinche : la défense est longue et forte dans l'atout adverse (calibré : ~60 % de chutes)
   if (opts.canCoinche && c && c.value <= 110) {
     const strength = coincheEstimate(hand, c.trump) + c.value - 100 + noise;
-    if (strength >= (level === 'hard' ? 60 : 66)) return { type: 'coinche' };
+    if (strength >= skill.coincheBar) return { type: 'coinche' };
   }
 
   // Soutien du partenaire
@@ -168,10 +212,10 @@ function botAuction(view: PlayerView, seat: Seat, level: BotLevel, rand: () => n
       best = t;
     }
   }
-  bestPts += noise - BID_MARGIN[level];
+  bestPts += noise - skill.bidMargin;
   // Un adversaire a déjà annoncé : on ne surenchérit qu'avec une vraie marge
   if (c) bestPts -= 6;
-  const capot = expectedAttack(hand, best, false) >= 200 && level !== 'easy';
+  const capot = expectedAttack(hand, best, false) >= 200 && skill.capot;
   const want = capot ? CAPOT_VALUE : Math.floor(bestPts / 10) * 10;
   const value = opts.values.filter((v) => v <= want).pop();
   if (value !== undefined && value >= 80) return { type: 'contract', value, trump: best };
@@ -209,11 +253,14 @@ interface Knowledge {
   voids: Set<Trump>[];
 }
 
-function analyse(view: PlayerView, seat: Seat): Knowledge {
+function analyse(view: PlayerView, seat: Seat, skill: BotSkill): Knowledge {
   const trump = view.trump!;
   const played = new Set<Card>();
   const voids: Set<Trump>[] = [new Set(), new Set(), new Set(), new Set()];
-  const tricks: TrickCard[][] = [...view.tricks.map((t) => t.cards), view.trick];
+  // Un joueur faible ne se souvient que des derniers plis
+  const past = view.tricks.map((t) => t.cards);
+  const remembered = skill.memory >= past.length ? past : skill.memory > 0 ? past.slice(-skill.memory) : [];
+  const tricks: TrickCard[][] = [...remembered, view.trick];
   for (const cards of tricks) {
     if (!cards.length) continue;
     const led = suitOf(cards[0]!.card);
@@ -222,7 +269,7 @@ function analyse(view: PlayerView, seat: Seat): Knowledge {
       played.add(card);
       if (i === 0) continue;
       const cs = suitOf(card);
-      if (cs !== led) {
+      if (cs !== led && skill.deduceVoids) {
         voids[s]!.add(led);
         if (isSuit(trump) && cs !== trump) {
           if (led === trump) voids[s]!.add(trump);
@@ -272,8 +319,8 @@ function cheapest(cards: Card[], trump: Trump): Card {
   return pool.slice().sort(byPointsAsc(trump))[0]!;
 }
 
-function choosePlay(view: PlayerView, seat: Seat): Card {
-  const k = analyse(view, seat);
+function choosePlay(view: PlayerView, seat: Seat, skill: BotSkill): Card {
+  const k = analyse(view, seat, skill);
   const trump = k.trump;
   const legal = view.legal;
   const trick = view.trick;
