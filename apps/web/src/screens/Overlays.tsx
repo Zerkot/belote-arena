@@ -16,7 +16,7 @@ export function QueueOverlay() {
     const t = setInterval(() => tick((x) => x + 1), 500);
     return () => clearInterval(t);
   }, [q]);
-  const myRating = q ? session?.ratings.find((r) => r.mode === q.mode)?.rating ?? 1500 : 1500;
+  const myRating = q ? session?.ratings.find((r) => r.variant === MODES[q.mode].variant)?.rating ?? 1500 : 1500;
   const secs = q ? Math.floor((Date.now() - q.since) / 1000) : 0;
   return (
     <AnimatePresence>

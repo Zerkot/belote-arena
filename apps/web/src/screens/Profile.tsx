@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_RATING, MODES, MODE_IDS, ModeId, ProfileResponse, UserStats, modeLabel } from '@belote/engine';
+import { DEFAULT_RATING, MODES, ProfileResponse, UserStats, VARIANTS, VARIANT_NAME, Variant, modeLabel } from '@belote/engine';
 import { api } from '../api';
 import { net } from '../net';
 import { DEMO, go, useApp } from '../state';
@@ -15,7 +15,7 @@ export function Profile() {
   const target = name ?? session?.user.username ?? null;
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [mode, setMode] = useState<ModeId>('blitz');
+  const [variant, setVariant] = useState<Variant>('belote');
 
   useEffect(() => {
     if (DEMO || !target) return;
@@ -25,7 +25,7 @@ export function Profile() {
       (p) => {
         setData(p);
         const best = p.ratings.slice().sort((a, b) => b.games - a.games)[0];
-        if (best) setMode(best.mode);
+        if (best) setVariant(best.variant);
       },
       (e: Error) => setErr(e.message),
     );
@@ -51,11 +51,11 @@ export function Profile() {
                 {!own && !data.user.isGuest && session && !session.user.isGuest && <FriendButton id={data.user.id} username={data.user.username} />}
               </div>
               <div className="rating-cards">
-                {MODE_IDS.map((m) => {
-                  const r = data.ratings.find((x) => x.mode === m);
+                {VARIANTS.map((v) => {
+                  const r = data.ratings.find((x) => x.variant === v);
                   return (
-                    <button key={m} className={`rating-card${mode === m ? ' on' : ''}`} onClick={() => setMode(m)}>
-                      <span className="rc-mode">{modeLabel(m)}</span>
+                    <button key={v} className={`rating-card${variant === v ? ' on' : ''}`} onClick={() => setVariant(v)}>
+                      <span className="rc-mode">{VARIANT_NAME[v]}</span>
                       {r ? (
                         <>
                           <span className="rc-val">
@@ -75,8 +75,8 @@ export function Profile() {
                 })}
               </div>
               <div className="panel">
-                <h2>Évolution {own ? "de ta cote" : "de la cote"} · {modeLabel(mode)}</h2>
-                <RatingChart points={withStart(data.history.filter((h) => h.mode === mode))} />
+                <h2>Évolution {own ? 'de ta cote' : 'de la cote'} · {VARIANT_NAME[variant]}</h2>
+                <RatingChart points={withStart(data.history.filter((h) => MODES[h.mode]?.variant === variant))} />
               </div>
               <StatsGrid stats={data.stats} games={data.ratings.reduce((s, r) => s + r.games, 0)} wins={data.ratings.reduce((s, r) => s + r.wins, 0)} label="Parties classées" />
               <div className="panel">

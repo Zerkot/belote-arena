@@ -1,6 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
-import { isModeId } from '@belote/engine';
+import { MODES, isModeId, isVariant } from '@belote/engine';
 import { RateLimiter, Tokens, hashPassword, validateCredentials, verifyPassword } from './auth.js';
 import { Store, UserRow, toPublicUser } from './store.js';
 
@@ -74,8 +74,10 @@ export function apiRouter(store: Store, tokens: Tokens) {
   });
 
   r.get('/leaderboard', (req, res) => {
-    const mode = isModeId(req.query.mode) ? req.query.mode : 'blitz';
-    res.json({ mode, entries: store.leaderboard(mode) });
+    // ?variant=belote|coinche (ou l'ancien ?mode=…, ramené à sa variante)
+    const q = req.query.variant ?? req.query.mode;
+    const variant = isVariant(q) ? q : isModeId(q) ? MODES[q].variant : 'belote';
+    res.json({ variant, entries: store.leaderboard(variant) });
   });
 
   r.get('/profile/:username', (req, res) => {

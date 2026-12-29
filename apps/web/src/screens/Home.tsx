@@ -31,14 +31,14 @@ export function Home() {
 
   useEffect(() => {
     if (DEMO) return;
-    api.leaderboard(mode).then((r) => setTop(r.entries.slice(0, 5)), () => setTop([]));
-  }, [mode]);
+    api.leaderboard(variant).then((r) => setTop(r.entries.slice(0, 5)), () => setTop([]));
+  }, [variant]);
 
   const needAccount = (fn: () => void) => () => {
     if (!session) return store.set({ authOpen: true });
     fn();
   };
-  const myRating = (m: ModeId) => session?.ratings.find((r) => r.mode === m);
+  const myRating = (m: ModeId) => session?.ratings.find((r) => r.variant === MODES[m].variant);
 
   const playOnline = needAccount(() => (session!.user.isGuest ? store.set({ authOpen: true }) : net.joinQueue(mode, true)));
   return (
@@ -154,7 +154,7 @@ export function Home() {
               </button>
               {session && !session.user.isGuest && myRating(mode) && (
                 <p className="my-line">
-                  Ta cote {modeLabel(mode)} : <RatingValue rating={myRating(mode)!.rating} rd={myRating(mode)!.rd} /> <TierBadge rating={myRating(mode)!.rating} size="sm" />
+                  Ta cote {VARIANT_NAME[variant]} : <RatingValue rating={myRating(mode)!.rating} rd={myRating(mode)!.rd} /> <TierBadge rating={myRating(mode)!.rating} size="sm" />
                 </p>
               )}
               {session?.user.isGuest && <p className="my-line">Compte invité : crée un compte pour jouer en classé et garder ta cote.</p>}
@@ -240,7 +240,7 @@ export function Home() {
         <section className="band grid-2">
           <div className="panel">
             <div className="panel-head">
-              <h2>Top {modeLabel(mode)}</h2>
+              <h2>Top {VARIANT_NAME[variant]}</h2>
               <button className="link" onClick={() => go('leaderboard')}>
                 Tout le classement
               </button>
@@ -248,7 +248,7 @@ export function Home() {
             {top === null ? (
               <p className="muted">Chargement…</p>
             ) : top.length === 0 ? (
-              <p className="muted">Personne n'est encore classé sur cette longueur de partie. La première place est libre.</p>
+              <p className="muted">Personne n'est encore classé dans cette variante. La première place est libre.</p>
             ) : (
               <ol className="mini-lb">
                 {top.map((e) => (
@@ -286,7 +286,7 @@ function RatingExplainer() {
         </li>
         <li>Tes 10 à 15 premières parties bougent beaucoup (cote provisoire, marquée « ? »), puis tout se stabilise.</li>
         <li>On calcule l'écart entre les deux équipes : battre plus fort rapporte plus, perdre contre plus faible coûte cher.</li>
-        <li>Une cote par nombre de points. Sans jouer, ta fiabilité baisse et ta cote rebouge plus vite au retour.</li>
+        <li>Une cote pour la belote, une pour la coinche, quelle que soit la longueur de la partie. Sans jouer, ta fiabilité baisse et ta cote rebouge plus vite au retour.</li>
       </ul>
     </div>
   );

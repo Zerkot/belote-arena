@@ -106,10 +106,10 @@ describe('serveur', () => {
     expect(info.ranked).toBe(true);
     expect(Math.max(...info.scores)).toBeGreaterThanOrEqual(MODES['coinche-blitz'].targetScore);
     expect(sawContract).toBe(true);
-    const lb = (await (await fetch(`${base}/api/leaderboard?mode=coinche-blitz`)).json()) as any;
+    const lb = (await (await fetch(`${base}/api/leaderboard?variant=coinche`)).json()) as any;
     expect(lb.entries).toHaveLength(4);
     const prof = (await (await fetch(`${base}/api/profile/Fanny`)).json()) as ProfileResponse;
-    expect(prof.ratings.map((r) => r.mode)).toEqual(['coinche-blitz']);
+    expect(prof.ratings.map((r) => r.variant)).toEqual(['coinche']);
     for (const c of clients) c.socket.close();
   }, 60_000);
 
@@ -162,7 +162,7 @@ describe('serveur', () => {
     expect(results[0]!.ranked).toBe(true);
     expect(new Set(results.map((r) => r.roomId)).size).toBe(1);
     const prof = (await (await fetch(`${base}/api/profile/Pote1`)).json()) as ProfileResponse;
-    expect(prof.ratings.find((r) => r.mode === 'blitz')?.games).toBe(1);
+    expect(prof.ratings.find((r) => r.variant === 'belote')?.games).toBe(1);
     for (const c of [h!, ...others]) c.socket.close();
   }, 60_000);
 

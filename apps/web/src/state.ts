@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { MODES, isModeId, isVariant } from '@belote/engine';
-import type { FriendInvite, FriendsState, ModeId, ModeRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus, Variant } from '@belote/engine';
+import type { FriendInvite, FriendsState, ModeId, VariantRating, OnlineStats, PrivateLobby, PublicUser, QueueStatus, Variant } from '@belote/engine';
 import type { GameSource } from './game/source';
 
 /** Version démo : une seule page, sans serveur (jeu contre l'IA uniquement). */
@@ -13,7 +13,7 @@ export type Screen = 'home' | 'game' | 'leaderboard' | 'profile' | 'friends' | '
 export interface Session {
   token: string;
   user: PublicUser;
-  ratings: ModeRating[];
+  ratings: VariantRating[];
 }
 
 export interface AppState {

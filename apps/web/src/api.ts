@@ -1,4 +1,4 @@
-import type { LeaderboardEntry, ModeId, ModeRating, ProfileResponse, PublicUser } from '@belote/engine';
+import type { LeaderboardEntry, ProfileResponse, PublicUser, Variant, VariantRating } from '@belote/engine';
 import { SERVER_URL, Session, saveSession, store } from './state';
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -19,7 +19,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-type AuthResponse = { token: string; user: PublicUser; ratings: ModeRating[] };
+type AuthResponse = { token: string; user: PublicUser; ratings: VariantRating[] };
 
 const post = (path: string, body: unknown) => req<AuthResponse>(path, { method: 'POST', body: JSON.stringify(body) });
 
@@ -28,8 +28,8 @@ export const api = {
   login: (username: string, password: string) => post('/auth/login', { username, password }),
   guest: () => post('/auth/guest', {}),
   upgrade: (username: string, password: string) => post('/auth/upgrade', { username, password }),
-  me: () => req<{ user: PublicUser; ratings: ModeRating[] }>('/me'),
-  leaderboard: (mode: ModeId) => req<{ mode: ModeId; entries: LeaderboardEntry[] }>(`/leaderboard?mode=${mode}`),
+  me: () => req<{ user: PublicUser; ratings: VariantRating[] }>('/me'),
+  leaderboard: (variant: Variant) => req<{ variant: Variant; entries: LeaderboardEntry[] }>(`/leaderboard?variant=${variant}`),
   profile: (name: string) => req<ProfileResponse>(`/profile/${encodeURIComponent(name)}`),
 };
 

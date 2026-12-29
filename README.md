@@ -1,6 +1,6 @@
 # ♠♥ La Capote
 
-Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par longueur de partie, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
+Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par variante, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
 
 ## Ce qui est déjà là
 
@@ -19,13 +19,13 @@ Belote en ligne **compétitive** : parties classées en temps réel, cote **Glic
 
 **La compétition**
 - **Glicko-2**, un algorithme de classement éprouvé : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
-- Une cote par variante et par longueur de partie, toujours **15 s par coup** : Belote en **501**, **1001** ou **2001 points** ; Coinche en **701**, **1501** ou **3001 points**.
+- Une cote pour la belote, une pour la coinche, quelle que soit la longueur de la partie. Toujours **15 s par coup** : Belote en **501**, **1001** ou **2001 points** ; Coinche en **701**, **1501** ou **3001 points**.
 - Cote provisoire « ? » au début. Le RD remonte en cas d'inactivité.
 - 9 rangs, de Bois à Légende, avec barre de progression, promotions et rétrogradations.
 - Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche : ce que tu gagnes ou perds.
 - File d'attente par nombre de points, appariement par cote avec une fenêtre qui s'élargit (±100, puis +20 par seconde). Les équipes sont équilibrées : le plus fort joue avec le plus faible.
 - Anti-abandon : quitter une partie classée compte comme une défaite, et le partenaire ne perd pas de points.
-- Classement par nombre de points, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
+- Classement par variante, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
 
 **La fluidité**
 - **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or), ou *Épuré*. **4 couleurs** par défaut (pique noir, cœur rouge, carreau bleu, trèfle vert) pour ne plus confondre pique/trèfle et cœur/carreau, ou rouge et noir classique. Les boutons d'enchères et le contrat affichent aussi le nom de la couleur. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.

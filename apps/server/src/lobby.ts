@@ -254,7 +254,7 @@ export class Lobby {
     this.leavePrivate(user.id);
     const key = `${ranked ? 'ranked' : 'casual'}:${p.mode}`;
     const list = this.queues.get(key) ?? [];
-    list.push({ userId: user.id, name: user.username, rating: this.store.rating(user.id, p.mode), joinedAt: Date.now() });
+    list.push({ userId: user.id, name: user.username, rating: this.store.rating(user.id, MODES[p.mode].variant), joinedAt: Date.now() });
     this.queues.set(key, list);
     this.emitQueueStatus(key);
   }
@@ -471,7 +471,7 @@ export class Lobby {
     if (p.ranked) {
       const why = rankedBlocker(p.seats);
       if (why) return socket.emit('error:msg', why);
-      const seats = p.seats.map((s) => this.humanSeat({ userId: s!.userId!, name: s!.name, rating: this.store.rating(s!.userId!, p.mode) }));
+      const seats = p.seats.map((s) => this.humanSeat({ userId: s!.userId!, name: s!.name, rating: this.store.rating(s!.userId!, MODES[p.mode].variant) }));
       if (seats.some((s) => this.roomOf(s.userId!))) return socket.emit('error:msg', 'Un joueur est déjà en partie');
       this.privates.delete(p.code);
       for (const s of p.seats) if (s?.userId != null) this.userPrivate.delete(s.userId);

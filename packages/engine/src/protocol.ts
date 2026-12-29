@@ -1,7 +1,7 @@
 // Types partagés entre le serveur et le client (messages Socket.IO et API REST).
 
 import type { PlayerView, Team } from './game.js';
-import type { ModeId } from './modes.js';
+import type { ModeId, Variant } from './modes.js';
 
 export type RoomKind = 'ranked' | 'casual' | 'private' | 'practice';
 
@@ -113,8 +113,9 @@ export interface PublicUser {
   createdAt: number;
 }
 
-export interface ModeRating {
-  mode: ModeId;
+/** Cote d'une variante : commune à toutes les longueurs de partie (501, 1001, 2001…). */
+export interface VariantRating {
+  variant: Variant;
   rating: number;
   rd: number;
   games: number;
@@ -154,7 +155,7 @@ export interface RecentGame {
 
 export interface ProfileResponse {
   user: PublicUser;
-  ratings: ModeRating[];
+  ratings: VariantRating[];
   stats: UserStats;
   history: HistoryPoint[];
   recent: RecentGame[];

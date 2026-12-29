@@ -1,6 +1,6 @@
 import {
-  DEFAULT_RATING, HandResult, HistoryPoint, LeaderboardEntry, ModeId, ModeRating, ProfileResponse, PublicUser,
-  Rating, RatingChange, RecentGame, RoomKind, Team, UserStats, decayForInactivity, isModeId, teamOf, updateTeams,
+  DEFAULT_RATING, HandResult, HistoryPoint, LeaderboardEntry, MODES, ModeId, ProfileResponse, PublicUser,
+  Rating, RatingChange, RecentGame, RoomKind, Team, UserStats, VARIANTS, Variant, VariantRating, decayForInactivity, isVariant, teamOf, updateTeams,
 } from '@belote/engine';
 import { DB, tx } from './db.js';
 
@@ -74,9 +74,9 @@ export class Store {
 
   // ---------------- Cotes
 
-  /** Cote actuelle (avec remontée du RD si le joueur a été inactif). */
-  rating(userId: number, mode: ModeId): Rating & { games: number; wins: number; peak: number } {
-    const row = this.db.prepare('SELECT * FROM ratings WHERE user_id = ? AND mode = ?').get(userId, mode) as
+  /** Cote actuelle d'une variante (avec remontée du RD si le joueur a été inactif). */
+  rating(userId: number, variant: Variant): Rating & { games: number; wins: number; peak: number } {
+    const row = this.db.prepare('SELECT * FROM ratings WHERE user_id = ? AND mode = ?').get(userId, variant) as
       | { rating: number; rd: number; vol: number; games: number; wins: number; peak: number; last_game_at: number | null }
       | undefined;
     if (!row) return { ...DEFAULT_RATING, games: 0, wins: 0, peak: DEFAULT_RATING.rating };
@@ -85,13 +85,15 @@ export class Store {
     return { ...decayed, games: row.games, wins: row.wins, peak: row.peak };
   }
 
-  ratings(userId: number): ModeRating[] {
+  ratings(userId: number): VariantRating[] {
     const rows = this.db.prepare('SELECT mode FROM ratings WHERE user_id = ?').all(userId) as { mode: string }[];
     return rows
-      .filter((r) => isModeId(r.mode))
-      .map((r) => {
-        const x = this.rating(userId, r.mode as ModeId);
-        return { mode: r.mode as ModeId, rating: x.rating, rd: x.rd, games: x.games, wins: x.wins, peak: x.peak };
+      .map((r) => r.mode)
+      .filter(isVariant)
+      .sort((a, b) => VARIANTS.indexOf(a) - VARIANTS.indexOf(b))
+      .map((variant) => {
+        const x = this.rating(userId, variant);
+        return { variant, rating: x.rating, rd: x.rd, games: x.games, wins: x.wins, peak: x.peak };
       });
   }
 
@@ -110,7 +112,7 @@ export class Store {
 
       const allHumans = g.seats.every((s) => !s.isBot && s.userId !== null);
       if (g.kind === 'ranked' && allHumans) {
-        const before = g.seats.map((s) => this.rating(s.userId!, g.mode));
+        const before = g.seats.map((s) => this.rating(s.userId!, MODES[g.mode].variant));
         const teams: [Rating[], Rating[]] = [
           [before[0]!, before[2]!],
           [before[1]!, before[3]!],
@@ -147,7 +149,7 @@ export class Store {
 
         if (r) {
           const won = teamOf(s.seat) === g.winner && !s.abandoned;
-          const prev = this.rating(s.userId, g.mode);
+          const prev = this.rating(s.userId, MODES[g.mode].variant);
           this.db
             .prepare(
               `INSERT INTO ratings (user_id, mode, rating, rd, vol, games, wins, peak, last_game_at)
@@ -155,7 +157,7 @@ export class Store {
                ON CONFLICT(user_id, mode) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, vol = excluded.vol,
                  games = games + 1, wins = wins + excluded.wins, peak = MAX(peak, excluded.rating), last_game_at = excluded.last_game_at`,
             )
-            .run(s.userId, g.mode, r.after.rating, r.after.rd, r.after.vol, won ? 1 : 0, Math.max(prev.peak, r.after.rating), now);
+            .run(s.userId, MODES[g.mode].variant, r.after.rating, r.after.rd, r.after.vol, won ? 1 : 0, Math.max(prev.peak, r.after.rating), now);
           changes.push({
             seat: s.seat,
             userId: s.userId,
@@ -193,13 +195,13 @@ export class Store {
 
   // ---------------- Lecture
 
-  leaderboard(mode: ModeId, limit = 100): LeaderboardEntry[] {
+  leaderboard(variant: Variant, limit = 100): LeaderboardEntry[] {
     const rows = this.db
       .prepare(
         `SELECT u.username, r.rating, r.rd, r.games, r.wins, r.peak FROM ratings r JOIN users u ON u.id = r.user_id
          WHERE r.mode = ? AND u.is_guest = 0 AND r.games > 0 ORDER BY r.rating DESC LIMIT ?`,
       )
-      .all(mode, limit) as Omit<LeaderboardEntry, 'rank'>[];
+      .all(variant, limit) as Omit<LeaderboardEntry, 'rank'>[];
     return rows.map((r, i) => ({ ...r, rank: i + 1 }));
   }
 

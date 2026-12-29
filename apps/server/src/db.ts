@@ -81,6 +81,24 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX friendships_friend ON friendships(friend_id, status);
   `,
+  // Une seule cote par variante (belote, coinche) au lieu d'une par cadence : on garde la cote
+  // la plus jouée, on additionne parties et victoires, on garde le meilleur record.
+  `
+  CREATE TABLE ratings_merge AS
+    SELECT user_id, v AS mode, rating, rd, vol, tg AS games, tw AS wins, pk AS peak, last_game_at FROM (
+      SELECT r.*, v,
+        ROW_NUMBER() OVER (PARTITION BY user_id, v ORDER BY games DESC, last_game_at DESC) AS rn,
+        SUM(games) OVER (PARTITION BY user_id, v) AS tg,
+        SUM(wins) OVER (PARTITION BY user_id, v) AS tw,
+        MAX(peak) OVER (PARTITION BY user_id, v) AS pk
+      FROM (SELECT *, CASE WHEN mode LIKE 'coinche-%' THEN 'coinche' ELSE 'belote' END AS v FROM ratings
+            WHERE mode IN ('blitz', 'rapide', 'classique', 'coinche-blitz', 'coinche-rapide', 'coinche-classique')) r
+    ) WHERE rn = 1;
+  DELETE FROM ratings WHERE mode IN ('blitz', 'rapide', 'classique', 'coinche-blitz', 'coinche-rapide', 'coinche-classique');
+  INSERT INTO ratings (user_id, mode, rating, rd, vol, games, wins, peak, last_game_at)
+    SELECT user_id, mode, rating, rd, vol, games, wins, peak, last_game_at FROM ratings_merge;
+  DROP TABLE ratings_merge;
+  `,
 ];
 
 function migrate(db: DB) {
