@@ -393,7 +393,7 @@ export class Lobby {
     while (this.privates.has(code));
     const p: PrivateState = {
       code,
-      mode: isModeId(mode) ? mode : 'rapide',
+      mode: isModeId(mode) ? mode : 'blitz',
       hostUserId: user.id,
       ranked: false,
       seats: [{ userId: user.id, name: user.username, isBot: false, isGuest: !!user.is_guest }, null, null, null],

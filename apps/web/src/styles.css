@@ -4854,3 +4854,19 @@ input {
   font-size: 13px;
   font-weight: 600;
 }
+.seg.bt-len {
+  display: flex;
+}
+.seg.bt-len button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.mode-ic.len1,
+.mode-ic.len2,
+.mode-ic.len3 {
+  color: var(--need);
+}

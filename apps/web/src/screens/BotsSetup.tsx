@@ -1,12 +1,13 @@
 // Composer sa table contre l'IA : un personnage et un Elo pour chacun des 3 autres joueurs.
 import { useState } from 'react';
-import { BOT_ELO_MAX, BOT_ELO_MIN, tierFor } from '@belote/engine';
+import { BOT_ELO_MAX, BOT_ELO_MIN, MODES, ModeId, modesOf, tierFor } from '@belote/engine';
 import { CHARACTERS, Character, charById, characterFor, clampElo, eloLabel } from '../game/characters';
 import type { BotSeat, TableSetup } from '../game/local';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { VariantSwitch } from '../ui/VariantSwitch';
 import { hasLocalSave, resumeLocal, startPractice } from '../launch';
-import { safeStorage, useApp } from '../state';
+import { safeStorage, sameSpeedIn, useApp } from '../state';
+import { ModeIcon } from '../game/Table';
 
 const KEY = 'ba.table';
 type BotIndex = 1 | 2 | 3;
@@ -56,6 +57,12 @@ const PRESETS: { name: string; hint: string; elos: Record<BotIndex, number> }[] 
 
 export function BotsSetup() {
   const variant = useApp((s) => s.variant);
+  const lastMode = useApp((s) => s.lastMode);
+  const [picked, setPicked] = useState<ModeId>(() => {
+    const m = safeStorage.get('ba.practiceMode');
+    return m && m in MODES ? (m as ModeId) : lastMode;
+  });
+  const mode = sameSpeedIn(picked, variant);
   const [setup, setSetup] = useState<TableSetup>(loadSetup);
   const [sel, setSel] = useState<BotIndex>(2);
   const cur = setup[sel]!;
@@ -190,7 +197,25 @@ export function BotsSetup() {
             </button>
           </div>
 
-          <button className="cc-btn primary bt-go" onClick={() => startPractice(setup, variant)}>
+          <h3 className="set-h">Partie en</h3>
+          <div className="seg bt-len" role="tablist" aria-label="Nombre de points">
+            {modesOf(variant).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                className={mode === m ? 'on' : ''}
+                onClick={() => {
+                  setPicked(m);
+                  safeStorage.set('ba.practiceMode', m);
+                }}
+              >
+                <ModeIcon id={m} /> {MODES[m].name}
+              </button>
+            ))}
+          </div>
+
+          <button className="cc-btn primary bt-go" onClick={() => startPractice(setup, mode)}>
             <span>
               <b>Lancer la partie</b>
               <small>

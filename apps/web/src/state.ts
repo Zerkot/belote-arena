@@ -79,7 +79,7 @@ export const safeStorage = {
 
 function initialMode(): ModeId {
   const m = safeStorage.get('ba.mode');
-  return isModeId(m) ? m : 'rapide';
+  return isModeId(m) ? m : 'blitz';
 }
 
 function initialVariant(): Variant {
@@ -87,7 +87,7 @@ function initialVariant(): Variant {
   return isVariant(v) ? v : MODES[initialMode()].variant;
 }
 
-/** Même cadence dans l'autre variante (Rapide belote ↔ Rapide coinche). */
+/** Même longueur dans l'autre variante (courte belote 501 ↔ courte coinche 701). */
 export function sameSpeedIn(mode: ModeId, variant: Variant): ModeId {
   const speed = mode.replace('coinche-', '');
   return (variant === 'coinche' ? `coinche-${speed}` : speed) as ModeId;

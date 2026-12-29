@@ -26,7 +26,7 @@ export function Leaderboard() {
       <div className="page-head">
         <h1>Classement</h1>
         <VariantSwitch />
-        <div className="seg" role="tablist" aria-label="Cadence">
+        <div className="seg" role="tablist" aria-label="Nombre de points">
           {modesOf(variant).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
               {MODES[m].name}

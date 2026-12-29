@@ -15,7 +15,7 @@ export function Profile() {
   const target = name ?? session?.user.username ?? null;
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [mode, setMode] = useState<ModeId>('rapide');
+  const [mode, setMode] = useState<ModeId>('blitz');
 
   useEffect(() => {
     if (DEMO || !target) return;

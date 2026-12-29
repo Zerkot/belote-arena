@@ -74,7 +74,7 @@ export function apiRouter(store: Store, tokens: Tokens) {
   });
 
   r.get('/leaderboard', (req, res) => {
-    const mode = isModeId(req.query.mode) ? req.query.mode : 'rapide';
+    const mode = isModeId(req.query.mode) ? req.query.mode : 'blitz';
     res.json({ mode, entries: store.leaderboard(mode) });
   });
 

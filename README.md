@@ -1,6 +1,6 @@
 # ♠♥ La Capote
 
-Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par cadence, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
+Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par longueur de partie, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
 
 ## Ce qui est déjà là
 
@@ -19,13 +19,13 @@ Belote en ligne **compétitive** : parties classées en temps réel, cote **Glic
 
 **La compétition**
 - **Glicko-2**, un algorithme de classement éprouvé : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
-- Une cote par variante et par cadence. Belote en **501 points**, coinche en **701 points** ; la cadence règle le temps par coup : Belote **Blitz** 8 s, **Rapide** 15 s, **Classique** 30 s ; Coinche Blitz 10 s, Rapide 15 s, Classique 30 s.
+- Une cote par variante et par longueur de partie, toujours **15 s par coup** : Belote en **501**, **1001** ou **2001 points** ; Coinche en **701**, **1501** ou **3001 points**.
 - Cote provisoire « ? » au début. Le RD remonte en cas d'inactivité.
 - 9 rangs, de Bois à Légende, avec barre de progression, promotions et rétrogradations.
 - Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche : ce que tu gagnes ou perds.
-- File d'attente par cadence, appariement par cote avec une fenêtre qui s'élargit (±100, puis +20 par seconde). Les équipes sont équilibrées : le plus fort joue avec le plus faible.
+- File d'attente par nombre de points, appariement par cote avec une fenêtre qui s'élargit (±100, puis +20 par seconde). Les équipes sont équilibrées : le plus fort joue avec le plus faible.
 - Anti-abandon : quitter une partie classée compte comme une défaite, et le partenaire ne perd pas de points.
-- Classement par cadence, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
+- Classement par nombre de points, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
 
 **La fluidité**
 - **Styles de cartes** au choix (roue dentée) : *Classique*, avec des figures dessinées en portrait double (Roi à l'épée, Dame à la fleur, Valet à la hallebarde, couleurs rouge, bleu et or), ou *Épuré*. **4 couleurs** par défaut (pique noir, cœur rouge, carreau bleu, trèfle vert) pour ne plus confondre pique/trèfle et cœur/carreau, ou rouge et noir classique. Les boutons d'enchères et le contrat affichent aussi le nom de la couleur. Trois dos de cartes. Tous les dessins sont originaux, générés en SVG dans `apps/web/src/game/cardArt.ts`.
@@ -40,7 +40,7 @@ Belote en ligne **compétitive** : parties classées en temps réel, cote **Glic
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
 - **Amis** : ajoute un joueur par son pseudo ou depuis son profil, accepte ou refuse les demandes, vois qui est en ligne ou en partie.
-- **Parties entre amis** : invite un ami en un clic (variante et cadence au choix) ; il reçoit une invitation à rejoindre ta table privée. Depuis une table privée, tu peux aussi inviter tes amis en ligne.
+- **Parties entre amis** : invite un ami en un clic (variante et nombre de points au choix) ; il reçoit une invitation à rejoindre ta table privée. Depuis une table privée, tu peux aussi inviter tes amis en ligne.
 - Tables privées avec code à 5 lettres. L'hôte choisit **amicale** (l'IA complète les places vides, pas d'ELO) ou **classée** (4 joueurs inscrits, sans IA : l'ELO de chacun compte, quitter en cours de partie = défaite).
 - Entraînement contre l'IA, **sans toucher à ta cote** (elle ne bouge qu'en multijoueur classé) :
   - dix personnages illustrés, de Léo (250) au Professeur (2000) ;

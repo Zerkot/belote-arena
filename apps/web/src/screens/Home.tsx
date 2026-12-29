@@ -93,7 +93,7 @@ export function Home() {
           </p>
           <VariantSwitch big />
           {!DEMO && (
-          <div className="cc-modes" role="tablist" aria-label="Cadence">
+          <div className="cc-modes" role="tablist" aria-label="Nombre de points">
             {modesOf(variant).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
                 <ModeIcon id={m} />
@@ -195,7 +195,7 @@ export function Home() {
           <div className="panel">
             <h2>Version en ligne</h2>
             <p className="muted">
-              Cette page est la démo hors-ligne. L'application complète ajoute le multijoueur en temps réel : file classée par cadence, appariement par cote, tables privées avec code,
+              Cette page est la démo hors-ligne. L'application complète ajoute le multijoueur en temps réel : file classée par nombre de points, appariement par cote, tables privées avec code,
               classement mondial, profils et historique, reconnexion automatique et IA de secours en cas d'absence.
             </p>
             <ul className="facts">
@@ -248,7 +248,7 @@ export function Home() {
             {top === null ? (
               <p className="muted">Chargement…</p>
             ) : top.length === 0 ? (
-              <p className="muted">Personne n'est encore classé dans cette cadence. La première place est libre.</p>
+              <p className="muted">Personne n'est encore classé sur cette longueur de partie. La première place est libre.</p>
             ) : (
               <ol className="mini-lb">
                 {top.map((e) => (
@@ -286,7 +286,7 @@ function RatingExplainer() {
         </li>
         <li>Tes 10 à 15 premières parties bougent beaucoup (cote provisoire, marquée « ? »), puis tout se stabilise.</li>
         <li>On calcule l'écart entre les deux équipes : battre plus fort rapporte plus, perdre contre plus faible coûte cher.</li>
-        <li>Une cote par cadence. Sans jouer, ta fiabilité baisse et ta cote rebouge plus vite au retour.</li>
+        <li>Une cote par nombre de points. Sans jouer, ta fiabilité baisse et ta cote rebouge plus vite au retour.</li>
       </ul>
     </div>
   );

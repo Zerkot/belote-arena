@@ -1,5 +1,6 @@
-// Modes de jeu classés : chacun a sa propre cote, selon la cadence (Blitz / Rapide / Classique).
-// Belote en 501 points, coinche en 701 : la cadence ne change que le temps par coup.
+// Modes de jeu classés : chacun a sa propre cote, selon la longueur de la partie (points à atteindre).
+// Belote : 501, 1001 ou 2001 points. Coinche : 701, 1501 ou 3001. Toujours 15 s par coup.
+// Les identifiants (blitz / rapide / classique) sont historiques : ils gardent les cotes déjà enregistrées.
 
 export type Variant = 'belote' | 'coinche';
 export const VARIANTS: readonly Variant[] = ['belote', 'coinche'];
@@ -11,42 +12,33 @@ export type ModeId = 'blitz' | 'rapide' | 'classique' | 'coinche-blitz' | 'coinc
 export interface GameMode {
   id: ModeId;
   variant: Variant;
+  /** Nom affiché : le nombre de points, ex. « 1001 pts ». */
   name: string;
+  /** 1 = courte, 2 = moyenne, 3 = longue. */
+  length: 1 | 2 | 3;
   targetScore: number;
   /** Secondes pour jouer chaque action. */
   turnSeconds: number;
   description: string;
 }
 
+const LENGTH_NAME = { 1: 'Partie courte', 2: 'Partie moyenne', 3: 'Partie longue' } as const;
+const TURN = 15;
+function mode(id: ModeId, variant: Variant, length: 1 | 2 | 3, targetScore: number): GameMode {
+  return { id, variant, length, targetScore, turnSeconds: TURN, name: `${targetScore} pts`, description: `${LENGTH_NAME[length]} · ${TURN} s par coup` };
+}
+
 export const MODES: Record<ModeId, GameMode> = {
-  blitz: { id: 'blitz', variant: 'belote', name: 'Blitz', targetScore: 501, turnSeconds: 8, description: '501 pts · 8 s par coup' },
-  rapide: { id: 'rapide', variant: 'belote', name: 'Rapide', targetScore: 501, turnSeconds: 15, description: '501 pts · 15 s par coup' },
-  classique: { id: 'classique', variant: 'belote', name: 'Classique', targetScore: 501, turnSeconds: 30, description: '501 pts · 30 s par coup' },
-  'coinche-blitz': {
-    id: 'coinche-blitz',
-    variant: 'coinche',
-    name: 'Blitz',
-    targetScore: 701,
-    turnSeconds: 10,
-    description: '701 pts · 10 s par coup',
-  },
-  'coinche-rapide': {
-    id: 'coinche-rapide',
-    variant: 'coinche',
-    name: 'Rapide',
-    targetScore: 701,
-    turnSeconds: 15,
-    description: '701 pts · 15 s par coup',
-  },
-  'coinche-classique': {
-    id: 'coinche-classique',
-    variant: 'coinche',
-    name: 'Classique',
-    targetScore: 701,
-    turnSeconds: 30,
-    description: '701 pts · 30 s par coup',
-  },
+  blitz: mode('blitz', 'belote', 1, 501),
+  rapide: mode('rapide', 'belote', 2, 1001),
+  classique: mode('classique', 'belote', 3, 2001),
+  'coinche-blitz': mode('coinche-blitz', 'coinche', 1, 701),
+  'coinche-rapide': mode('coinche-rapide', 'coinche', 2, 1501),
+  'coinche-classique': mode('coinche-classique', 'coinche', 3, 3001),
 };
+
+/** Mode par défaut d'une variante : la partie courte. */
+export const defaultMode = (v: Variant): ModeId => (v === 'coinche' ? 'coinche-blitz' : 'blitz');
 
 export const MODE_IDS = Object.keys(MODES) as ModeId[];
 export const modesOf = (v: Variant): ModeId[] => MODE_IDS.filter((m) => MODES[m].variant === v);

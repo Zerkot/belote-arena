@@ -111,10 +111,10 @@ export function Friends() {
         <div className="panel-head">
           <h2>Partie entre amis</h2>
         </div>
-        <p className="muted">Invite tes amis connectés : ils rejoignent ta table privée, À la table, choisis amicale (l'IA complète les places vides) ou classée : à 4 amis inscrits, l'ELO de chacun compte.</p>
+        <p className="muted">Invite tes amis connectés : ils rejoignent ta table privée. Choisis ensuite amicale (l'IA complète les places vides) ou classée : à 4 amis inscrits, l'ELO de chacun compte.</p>
         <div className="row wrap friend-mode">
           <VariantSwitch />
-          <div className="seg" role="tablist" aria-label="Cadence">
+          <div className="seg" role="tablist" aria-label="Nombre de points">
             {modesOf(variant).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setPicked(m)}>
                 {MODES[m].name}
