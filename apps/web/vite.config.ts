@@ -1,20 +1,25 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // `vite build --mode demo` produit une seule page HTML autonome (jeu hors-ligne contre l'IA).
+// `vite build --mode mobile` produit le site embarqué dans l'appli iOS / Android (dist-mobile),
+// qui parle au serveur en ligne (VITE_SERVER_URL, voir .env.mobile).
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
+  const mobile = mode === 'mobile';
+  const serverUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_SERVER_URL ?? '';
   return {
     plugins: [
       react(),
       // Adresse publique du site : remplie par le serveur au moment de servir la page
       // (variable PUBLIC_URL). La démo hors-ligne n'en a pas.
-      demo && { name: 'site-url', transformIndexHtml: (html: string) => html.replaceAll('__SITE_URL__', '') },
-      demo
-        ? viteSingleFile()
-        : VitePWA({
+      (demo || mobile) && { name: 'site-url', transformIndexHtml: (html: string) => html.replaceAll('__SITE_URL__', mobile ? serverUrl : '') },
+      demo && viteSingleFile(),
+      !demo &&
+        !mobile &&
+        VitePWA({
             registerType: 'autoUpdate',
             includeAssets: ['icon.svg'],
             manifest: {
@@ -40,7 +45,7 @@ export default defineConfig(({ mode }) => {
           }),
     ],
     build: {
-      outDir: demo ? 'dist-demo' : 'dist',
+      outDir: demo ? 'dist-demo' : mobile ? 'dist-mobile' : 'dist',
       chunkSizeWarningLimit: 1500,
     },
     server: {

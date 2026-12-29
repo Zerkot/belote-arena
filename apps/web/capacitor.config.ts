@@ -1,15 +1,20 @@
-// Configuration de l'appli mobile (Android / iOS) via Capacitor.
-// 1) Déployer le serveur (voir README) ; 2) builder le web avec VITE_SERVER_URL=https://ton-serveur ;
-// 3) `npx cap add android` / `npx cap add ios`, puis `npm run cap:android` / `npm run cap:ios`.
+// Configuration de l'appli mobile (iOS / Android) via Capacitor.
+// `npm run build:mobile` construit le site embarqué (dist-mobile), qui parle au serveur en ligne :
+// mêmes comptes, mêmes cotes que sur le web. Voir le README, partie « Appli téléphone ».
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'gg.capot.app',
+  appId: 'fr.lacapote.app',
   appName: 'La Capote',
-  webDir: 'dist',
-  backgroundColor: '#082a21',
+  webDir: 'dist-mobile',
+  backgroundColor: '#171c2c',
   android: { allowMixedContent: false },
   ios: { contentInset: 'always' },
+  plugins: {
+    // Texte clair dans la barre d'état, sur le fond sombre de l'appli
+    StatusBar: { style: 'DARK', backgroundColor: '#171c2c', overlaysWebView: false },
+    SplashScreen: { launchShowDuration: 700, launchAutoHide: true, backgroundColor: '#171c2c', showSpinner: false },
+  },
 };
 
 export default config;

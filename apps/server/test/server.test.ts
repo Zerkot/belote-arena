@@ -166,6 +166,18 @@ describe('serveur', () => {
     for (const c of [h!, ...others]) c.socket.close();
   }, 60_000);
 
+  it('suppression de compte : mot de passe exigé, puis le compte disparaît', async () => {
+    const { token } = (await post('/api/auth/register', { username: 'Partant', password: 'motdepasse' })).body;
+    const del = (password?: string) =>
+      fetch(`${base}/api/me`, { method: 'DELETE', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
+    expect((await del('mauvais')).status).toBe(401);
+    expect((await del('motdepasse')).status).toBe(200);
+    expect((await fetch(`${base}/api/profile/Partant`)).status).toBe(404);
+    expect((await post('/api/auth/login', { username: 'Partant', password: 'motdepasse' })).status).toBe(401);
+    // le pseudo est de nouveau libre
+    expect((await post('/api/auth/register', { username: 'Partant', password: 'autremotdepasse' })).status).toBe(200);
+  });
+
   it('refuse un socket sans jeton valide', async () => {
     const s = ioc(base, { auth: { token: 'nope' }, transports: ['websocket'] });
     const err = await new Promise<Error>((r) => s.on('connect_error', r));

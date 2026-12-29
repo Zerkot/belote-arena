@@ -30,6 +30,7 @@ export const api = {
   upgrade: (username: string, password: string) => post('/auth/upgrade', { username, password }),
   me: () => req<{ user: PublicUser; ratings: VariantRating[] }>('/me'),
   leaderboard: (variant: Variant) => req<{ variant: Variant; entries: LeaderboardEntry[] }>(`/leaderboard?variant=${variant}`),
+  deleteAccount: (password: string) => req<{ ok: true }>('/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   profile: (name: string) => req<ProfileResponse>(`/profile/${encodeURIComponent(name)}`),
 };
 

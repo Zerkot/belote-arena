@@ -4870,3 +4870,32 @@ input {
 .mode-ic.len3 {
   color: var(--need);
 }
+
+/* ---------------------------------------------------------------- compte : suppression */
+.link.danger {
+  color: var(--them);
+}
+.danger-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 138, 101, 0.1);
+  border: 1px solid rgba(255, 138, 101, 0.35);
+}
+.danger-box p {
+  margin: 0;
+  font-size: 14px;
+}
+.btn.danger {
+  background: #e2453c;
+  color: #fff;
+  box-shadow: 0 3px 0 #a52d26;
+}
+.set-legal {
+  margin-top: 14px;
+}
+.set-legal a {
+  color: var(--muted);
+}

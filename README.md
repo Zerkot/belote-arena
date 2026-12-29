@@ -161,26 +161,30 @@ Il faut en général quelques jours avant d'apparaître dans les résultats. Des
 
 ## Appli téléphone
 
-1. **PWA** (déjà prête) : ouvre le site sur ton téléphone, puis « Ajouter à l'écran d'accueil ». L'appli est plein écran, avec son icône et un chargement hors-ligne.
-2. **Android / iOS natifs (Capacitor)**, pour le Play Store et l'App Store :
+L'appli iOS (et Android) embarque le site et parle au serveur en ligne (`apps/web/.env.mobile`) : **mêmes comptes, mêmes cotes, mêmes amis** que sur le web. On se connecte avec le même pseudo et on retrouve tout.
 
-```bash
-cd apps/web
-```
+- **PWA** (déjà prête) : ouvre le site sur ton téléphone, puis « Ajouter à l'écran d'accueil ».
+- **iOS natif (App Store)** : le projet Xcode est dans `apps/web/ios` (Capacitor, Swift Package Manager). Pas besoin de Mac : le workflow « Appli iOS » compile l'appli sur un Mac de GitHub.
+  - À chaque mise à jour de l'appli, il vérifie qu'elle compile (simulateur).
+  - Lancé à la main avec les clés Apple, il signe l'appli et l'envoie sur **TestFlight**, puis tu la soumets à l'App Store.
 
-```bash
-VITE_SERVER_URL=https://ton-serveur.fly.dev npx vite build
-```
+### Publier sur l'App Store
 
-```bash
-npx cap add android
-```
+1. Inscris-toi au **Apple Developer Program** (99 $ par an) : https://developer.apple.com/programs/
+2. Sur **App Store Connect** → *Apps* → **+** → *Nouvelle app* : plateforme iOS, nom « La Capote », langue français, identifiant de lot **`fr.lacapote.app`** (s'il n'est pas proposé, crée-le dans *Certificates, Identifiers & Profiles* → *Identifiers*), SKU au choix (par exemple `lacapote`).
+3. App Store Connect → *Utilisateurs et accès* → *Intégrations* → *Clés d'API App Store Connect* → **+** : accès **Admin**. Note l'**ID de l'émetteur** (Issuer ID) et l'**ID de la clé**, et télécharge le fichier `.p8` (une seule fois possible).
+4. Ton **Team ID** : https://developer.apple.com/account → *Membership details*.
+5. Sur GitHub, *Settings → Secrets and variables → Actions*, ajoute :
+   - `APPLE_TEAM_ID` : le Team ID ;
+   - `ASC_KEY_ID` : l'ID de la clé ;
+   - `ASC_ISSUER_ID` : l'ID de l'émetteur ;
+   - `ASC_KEY_P8` : tout le contenu du fichier `.p8`, de `-----BEGIN PRIVATE KEY-----` à `-----END PRIVATE KEY-----`.
+6. Onglet *Actions* → « Appli iOS » → **Run workflow**. Le build arrive dans TestFlight 10 à 30 minutes plus tard : installe l'appli TestFlight sur ton iPhone pour l'essayer.
+7. Dans App Store Connect, remplis la fiche (description, captures d'écran, catégorie *Jeux → Cartes*, âge), l'adresse de confidentialité **`https://lacapote.alwaysdata.net/confidentialite.html`**, choisis le build et clique sur *Soumettre pour vérification*.
 
-```bash
-npx cap sync android && npx cap open android
-```
+Ce qu'Apple vérifie et qui est déjà en place : suppression du compte dans l'appli (*Réglages → Compte*), page de confidentialité, pas de chiffrement spécial (`ITSAppUsesNonExemptEncryption = NO`), icône et écran de lancement.
 
-Côté iOS, c'est la même chose avec `ios`, mais il faut un Mac avec Xcode.
+Pour travailler sur un Mac : `npm run cap:ios -w apps/web` ouvre le projet dans Xcode.
 
 ## Pistes pour la suite
 

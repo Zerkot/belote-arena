@@ -1,0 +1,76 @@
+name: Appli iOS
+
+# À chaque envoi qui touche l'appli : on vérifie qu'elle compile (simulateur, sans signature).
+# Lancement à la main (« Run workflow ») avec les clés Apple : build signé et envoi sur TestFlight.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'packages/engine/**', '.github/workflows/ios.yml', 'package-lock.json']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Site embarqué (relié au serveur en ligne)
+        run: |
+          npm ci
+          npm run build:mobile -w apps/web
+          cd apps/web && npx cap sync ios
+      - name: Version de Xcode
+        run: xcodebuild -version
+
+      - name: Compilation de contrôle (simulateur)
+        if: github.event_name != 'workflow_dispatch' || env.ASC_KEY_P8 == ''
+        working-directory: apps/web/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::notice::Clés Apple absentes : appli compilée pour le simulateur seulement. Voir le README (Appli téléphone) pour l'envoi sur TestFlight."
+          fi
+
+      - name: Build signé et envoi sur TestFlight
+        if: github.event_name == 'workflow_dispatch' && env.ASC_KEY_P8 != ''
+        working-directory: apps/web/ios/App
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            "${AUTH[@]}" archive | tail -n 40
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}" | tail -n 40
+          rm -f "$KEY"
+          echo "::notice::Build ${{ github.run_number }} envoyé sur App Store Connect : il apparaît dans TestFlight après le traitement par Apple (10 à 30 min)."

@@ -39,6 +39,10 @@ export function connect() {
     toast(msg);
   });
   s.on('error:msg', (msg: string) => toast(msg, 'error'));
+  s.on('account:deleted', () => {
+    saveSession(null);
+    toast('Compte supprimé');
+  });
   s.on('friends:state', (f: FriendsState) => store.set({ friends: f }));
   s.on('friends:info', (msg: string) => toast(msg));
   s.on('friends:declined', (name: string) => toast(`${name} a décliné ton invitation`));

@@ -160,6 +160,21 @@ export class Lobby {
     });
   }
 
+  isPlaying(uid: number) {
+    return !!this.roomOf(uid);
+  }
+
+  /** Compte supprimé : on le retire des files et tables, on coupe ses connexions, on prévient ses anciens amis. */
+  dropUser(uid: number, formerFriends: number[]) {
+    this.leaveQueues(uid, false);
+    this.leavePrivate(uid);
+    for (const s of [...(this.sockets.get(uid) ?? [])]) {
+      s.emit('account:deleted');
+      s.disconnect(true);
+    }
+    for (const f of formerFriends) this.emitUser(f, 'friends:state', this.friendsState(f));
+  }
+
   private roomOf(uid: number): GameRoom | undefined {
     const id = this.userRoom.get(uid);
     return id ? this.rooms.get(id) : undefined;

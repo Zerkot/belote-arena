@@ -10,7 +10,14 @@ declare module 'express-serve-static-core' {
   }
 }
 
-export function apiRouter(store: Store, tokens: Tokens) {
+export interface ApiHooks {
+  /** Le joueur est-il en pleine partie ? (on refuse alors de supprimer le compte) */
+  isPlaying(uid: number): boolean;
+  /** Après suppression d'un compte : déconnecter ses sockets, prévenir ses anciens amis. */
+  onDeleted(uid: number, formerFriends: number[]): void;
+}
+
+export function apiRouter(store: Store, tokens: Tokens, hooks?: ApiHooks) {
   const r = express.Router();
   const limiter = new RateLimiter(20, 10 * 60_000);
 
@@ -67,6 +74,21 @@ export function apiRouter(store: Store, tokens: Tokens) {
     if (existing && existing.id !== req.user!.id) return res.status(409).json({ error: 'Ce pseudo est déjà pris' });
     const user = store.upgradeGuest(req.user!.id, username, hashPassword(password));
     res.json(session(user));
+  });
+
+  // Suppression du compte (exigée par l'App Store) : mot de passe demandé pour un compte inscrit.
+  r.delete('/me', auth, (req, res) => {
+    const user = req.user!;
+    if (!limiter.allow(`delete:${user.id}`)) return res.status(429).json({ error: 'Trop de tentatives, réessaie plus tard' });
+    const { password } = req.body ?? {};
+    if (!user.is_guest && (typeof password !== 'string' || !verifyPassword(password, user.pass_hash))) {
+      return res.status(401).json({ error: 'Mot de passe incorrect' });
+    }
+    if (hooks?.isPlaying(user.id)) return res.status(409).json({ error: 'Termine ta partie en cours avant de supprimer ton compte' });
+    const friends = store.friendIds(user.id);
+    store.deleteUser(user.id);
+    hooks?.onDeleted(user.id, friends);
+    res.json({ ok: true });
   });
 
   r.get('/me', auth, (req, res) => {

@@ -6,6 +6,6 @@ data
 .secret
 .DS_Store
 apps/web/android
-apps/web/ios
 coverage
 dist-demo
+dist-mobile

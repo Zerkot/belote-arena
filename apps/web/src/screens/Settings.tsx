@@ -4,13 +4,17 @@ import { BACK_COLORS, DECK_STYLES, INK4 } from '../game/cardArt';
 import { CardBack, CardFace } from '../game/Card';
 import { setPrefs, usePrefs } from '../prefs';
 import { Dialog } from '../ui/Dialog';
+import { useState } from 'react';
+import { api } from '../api';
+import { disconnect } from '../net';
+import { DEMO, SERVER_URL, saveSession, toast, useApp } from '../state';
 
 const SAMPLE: Card[] = ['KH', 'QS', 'JD', 'AC'];
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const prefs = usePrefs();
   return (
-    <Dialog title="Style des cartes" onClose={onClose} wide>
+    <Dialog title="Réglages" onClose={onClose} wide>
       <div className="deck-list" role="radiogroup" aria-label="Jeu de cartes">
         {DECK_STYLES.map((d) => (
           <button
@@ -86,7 +90,68 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      {!DEMO && <AccountSection onDone={onClose} />}
+      <p className="muted small set-legal">
+        <a href={`${SERVER_URL}/confidentialite.html`} target="_blank" rel="noreferrer">
+          Confidentialité
+        </a>
+      </p>
     </Dialog>
+  );
+}
+
+/** Compte : suppression définitive (exigée par l'App Store pour toute appli avec création de compte). */
+function AccountSection({ onDone }: { onDone: () => void }) {
+  const session = useApp((s) => s.session);
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!session) return null;
+  const guest = session.user.isGuest;
+  const run = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.deleteAccount(password);
+      disconnect();
+      saveSession(null);
+      toast('Ton compte a été supprimé');
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="set-account">
+      <h4 className="set-h">Compte</h4>
+      {!open ? (
+        <button className="link danger" onClick={() => setOpen(true)}>
+          Supprimer mon compte
+        </button>
+      ) : (
+        <div className="danger-box">
+          <p>
+            <b>Supprimer « {session.user.username} » ?</b> Ta cote, tes statistiques et tes amis seront effacés définitivement. Cette action est
+            irréversible.
+          </p>
+          {!guest && (
+            <input type="password" placeholder="Ton mot de passe" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
+          {err && <p className="error">{err}</p>}
+          <div className="row end">
+            <button className="btn ghost small" onClick={() => setOpen(false)}>
+              Annuler
+            </button>
+            <button className="btn small danger" disabled={busy || (!guest && !password)} onClick={run}>
+              Supprimer définitivement
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

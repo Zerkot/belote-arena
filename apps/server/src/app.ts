@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Server } from 'socket.io';
-import { apiRouter } from './api.js';
+import { ApiHooks, apiRouter } from './api.js';
 import { Tokens } from './auth.js';
 import { openDb } from './db.js';
 import { Lobby, LobbyOptions } from './lobby.js';
@@ -42,11 +42,13 @@ export function createApp(opts: AppOptions) {
   app.use('/api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
-  app.use('/api', apiRouter(store, tokens));
+  // Branchés sur le lobby une fois celui-ci créé (plus bas)
+  const hooks: ApiHooks = { isPlaying: () => false, onDeleted: () => {} };
+  app.use('/api', apiRouter(store, tokens, hooks));
 
   // Référencement : robots.txt, sitemap.xml et page d'accueil avec l'adresse publique.
   const siteUrl = (req: express.Request) =>
@@ -87,6 +89,8 @@ export function createApp(opts: AppOptions) {
   });
 
   const lobby = new Lobby(io, store, opts.lobby);
+  hooks.isPlaying = (uid) => lobby.isPlaying(uid);
+  hooks.onDeleted = (uid, friends) => lobby.dropUser(uid, friends);
   io.on('connection', (socket) => lobby.onConnection(socket, socket.data.user));
 
   return {

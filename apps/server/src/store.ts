@@ -68,6 +68,17 @@ export class Store {
     return this.userById(id)!;
   }
 
+  /**
+   * Supprime un compte : cotes, statistiques et amitiés partent avec lui ; dans l'historique
+   * des parties des autres joueurs, il devient « Joueur supprimé ».
+   */
+  deleteUser(id: number) {
+    tx(this.db, () => {
+      this.db.prepare("UPDATE game_players SET name = 'Joueur supprimé' WHERE user_id = ?").run(id);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    });
+  }
+
   touch(id: number) {
     this.db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(Date.now(), id);
   }
