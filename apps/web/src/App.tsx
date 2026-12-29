@@ -53,7 +53,7 @@ export function App() {
             <i className="red">♥</i>
           </span>
           <span className="brand-txt">
-            Belote<b>Arena</b>
+            Capot
           </span>
         </button>
         <div className="nav-links">
@@ -118,7 +118,7 @@ export function App() {
       <div className="app-main">
         {screen === 'leaderboard' ? <Leaderboard /> : screen === 'profile' ? <Profile /> : screen === 'friends' ? <Friends /> : <Home />}
         <footer className="foot band">
-          <span>Belote Arena · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
+          <span>Capot · belote classique et coinchée · ELO Glicko-2 en multijoueur classé</span>
         </footer>
       </div>
       <QueueOverlay />

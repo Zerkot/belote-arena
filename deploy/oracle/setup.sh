@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Installe Belote Arena sur un serveur Ubuntu (Oracle Cloud « Always Free » ou autre).
-#   bash setup.sh belote-arena.duckdns.org
+# Installe Capot sur un serveur Ubuntu (Oracle Cloud « Always Free » ou autre).
+#   bash setup.sh capot.duckdns.org
 # Le script peut être relancé sans risque (par ex. pour changer d'adresse).
 set -euo pipefail
 
 DOMAIN="${1:-}"
 if [ -z "$DOMAIN" ]; then
-  echo "Donne l'adresse de ton site, par exemple : bash setup.sh belote-arena.duckdns.org" >&2
+  echo "Donne l'adresse de ton site, par exemple : bash setup.sh capot.duckdns.org" >&2
   exit 1
 fi
 IMAGE="${IMAGE:-ghcr.io/zerkot/belote-arena:latest}"

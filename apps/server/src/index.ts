@@ -13,7 +13,7 @@ const webDist = path.resolve(env.WEB_DIST ?? path.join(here, '../../web/dist'));
 const { server, close } = createApp({ dbFile, webDist, secret: env.APP_SECRET, publicUrl: env.PUBLIC_URL });
 
 server.listen(port, host, () => {
-  console.log(`♠ Belote Arena — serveur prêt sur ${host ? `[${host}]` : 'localhost'}:${port}`);
+  console.log(`♠ Capot — serveur prêt sur ${host ? `[${host}]` : 'localhost'}:${port}`);
 });
 process.on('uncaughtException', (e) => console.error('[uncaught]', e));
 process.on('unhandledRejection', (e) => console.error('[unhandled]', e));

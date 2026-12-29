@@ -4,8 +4,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'gg.belotearena.app',
-  appName: 'Belote Arena',
+  appId: 'gg.capot.app',
+  appName: 'Capot',
   webDir: 'dist',
   backgroundColor: '#082a21',
   android: { allowMixedContent: false },

@@ -39,6 +39,6 @@ jobs:
             ${{ steps.name.outputs.image }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.description=Belote Arena : serveur, temps réel et appli web
+            org.opencontainers.image.description=Capot : serveur, temps réel et appli web
           cache-from: type=gha
           cache-to: type=gha,mode=max

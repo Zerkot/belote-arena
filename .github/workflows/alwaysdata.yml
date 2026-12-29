@@ -44,8 +44,8 @@ jobs:
           SSH="sshpass -e ssh -o StrictHostKeyChecking=accept-new"
           rm -rf out && mkdir -p out && cp apps/server/dist/server.js out/ && cp -r apps/web/dist out/web
           # data/ (la base : comptes, cotes) n'est jamais touché.
-          sshpass -e rsync -az --delete --exclude data/ -e "ssh -o StrictHostKeyChecking=accept-new" out/ "$ACCOUNT@$HOST:belote-arena/"
-          $SSH "$ACCOUNT@$HOST" 'mkdir -p belote-arena/data && ls belote-arena'
+          sshpass -e rsync -az --delete --exclude data/ -e "ssh -o StrictHostKeyChecking=accept-new" out/ "$ACCOUNT@$HOST:capot/"
+          $SSH "$ACCOUNT@$HOST" 'mkdir -p capot/data && ls capot'
       - name: Redémarrage du site
         if: steps.check.outputs.skip != '1' && env.API_TOKEN != '' && env.SITE_ID != ''
         run: |

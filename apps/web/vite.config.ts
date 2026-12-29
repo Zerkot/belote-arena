@@ -18,9 +18,9 @@ export default defineConfig(({ mode }) => {
             registerType: 'autoUpdate',
             includeAssets: ['icon.svg'],
             manifest: {
-              name: 'Belote Arena',
-              short_name: 'Belote Arena',
-              description: 'Belote en ligne classée : cote Glicko-2, rangs, classements.',
+              name: 'Capot · Belote & Coinche',
+              short_name: 'Capot',
+              description: 'Capot : belote et coinche en ligne classées, cote Glicko-2, rangs, classements.',
               lang: 'fr',
               theme_color: '#171c2c',
               background_color: '#171c2c',

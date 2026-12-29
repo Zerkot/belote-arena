@@ -1,4 +1,4 @@
-# ♠♥ Belote Arena
+# ♠♥ Capot
 
 Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parties classées en temps réel, cote **Glicko-2** par cadence, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
 
@@ -122,7 +122,7 @@ L'offre gratuite d'alwaysdata (hébergeur français) fait tourner le serveur Nod
 3. *Web → Sites → Ajouter un site* : type **Node.js**, adresse `<compte>.alwaysdata.net`. Commande et variables :
 
    - Commande : `node --disable-warning=ExperimentalWarning --max-old-space-size=160 server.js`
-   - Répertoire de travail : `belote-arena`
+   - Répertoire de travail : `capot`
    - Environnement : `NODEJS_VERSION=22 NODE_ENV=production WEB_DIST=web PUBLIC_URL=https://<compte>.alwaysdata.net`
 
 4. *Profil → Gestion des jetons* : crée un jeton d'API.
@@ -149,7 +149,7 @@ Le script installe Docker, ouvre le pare-feu de la machine, lance le jeu derriè
 Le site est prêt pour les moteurs de recherche : titre et description, aperçu pour les partages (`og.png`), données structurées « jeu vidéo », `robots.txt` et `sitemap.xml` générés par le serveur avec l'adresse publique.
 
 1. Mets le site en ligne (ci-dessus) et règle `PUBLIC_URL` sur son adresse.
-2. Facultatif : achète un nom de domaine et relie-le à Fly.io (`fly certs add belote-arena.fr`) ou à Render (« Custom Domains »).
+2. Facultatif : achète un nom de domaine et relie-le à Fly.io (`fly certs add capot.fr`) ou à Render (« Custom Domains »).
 3. Ouvre [Google Search Console](https://search.google.com/search-console), ajoute le site, valide-le, puis envoie `https://ton-adresse/sitemap.xml` dans « Sitemaps ».
 4. Fais de même sur [Bing Webmaster Tools](https://www.bing.com/webmasters) (Bing alimente aussi DuckDuckGo et Ecosia).
 

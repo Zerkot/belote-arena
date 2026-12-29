@@ -1,4 +1,4 @@
-/* Belote Arena — style « site d'échecs » : fond anthracite, panneaux sombres, gros boutons verts en relief. */
+/* Capot — style « site d'échecs » : fond anthracite, panneaux sombres, gros boutons verts en relief. */
 :root {
   color-scheme: dark;
   --bg: #171c2c;
@@ -2359,8 +2359,10 @@ input {
   border-bottom: 0;
 }
 .brand-txt {
-  font: 800 17px/1 var(--ui);
-  letter-spacing: -0.02em;
+  font: 900 22px/1 var(--display);
+  letter-spacing: 0.01em;
+  color: var(--need);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }
 .brand-txt b {
   color: var(--green);
