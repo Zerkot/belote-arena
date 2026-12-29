@@ -30,7 +30,7 @@ export function Friends() {
         </div>
         <div className="panel">
           <p className="muted">
-            Les amis et les parties entre amis passent par le serveur : ils sont disponibles dans la version en ligne de Capot. Ici, tu peux jouer contre l'IA.
+            Les amis et les parties entre amis passent par le serveur : ils sont disponibles dans la version en ligne de La Capote. Ici, tu peux jouer contre l'IA.
           </p>
         </div>
       </main>

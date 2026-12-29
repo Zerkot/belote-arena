@@ -1,4 +1,4 @@
-/* Capot — style « site d'échecs » : fond anthracite, panneaux sombres, gros boutons verts en relief. */
+/* La Capote — fond anthracite, panneaux sombres, gros boutons verts en relief. */
 :root {
   color-scheme: dark;
   --bg: #171c2c;
@@ -2214,7 +2214,7 @@ table.lb {
   }
 }
 
-/* ================================================================== style chess.com */
+/* ================================================================== style principal */
 body {
   font-weight: 400;
 }
@@ -2359,8 +2359,9 @@ input {
   border-bottom: 0;
 }
 .brand-txt {
-  font: 900 22px/1 var(--display);
-  letter-spacing: 0.01em;
+  font: 900 20px/1 var(--display);
+  letter-spacing: 0;
+  white-space: nowrap;
   color: var(--need);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }

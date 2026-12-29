@@ -96,7 +96,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
   const playing = view.phase === 'playing';
   const ticker = useTicker(view, meta);
 
-  // Pré-sélection (comme un pré-coup aux échecs) : la carte part dès que c'est ton tour.
+  // Pré-sélection : la carte part dès que c'est ton tour.
   useEffect(() => {
     if (!premove) return;
     if (!view.hand.includes(premove) || view.phase !== 'playing') {
@@ -837,7 +837,7 @@ function remaining(deadline: number, offset: number) {
   return Math.max(0, deadline - (Date.now() + offset));
 }
 
-/** Pendule façon échecs : case blanche quand c'est à ce joueur, rouge sous 5 secondes. */
+/** Pendule : case blanche quand c'est à ce joueur, rouge sous 5 secondes. */
 function Clock({ active, deadline, total, offset, practice }: { active: boolean; deadline: number | null; total: number; offset: number; practice: boolean }) {
   const [, tick] = useState(0);
   useEffect(() => {

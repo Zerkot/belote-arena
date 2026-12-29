@@ -76,7 +76,7 @@ export function Home() {
           </div>
         </div>
         <div className="cc-play">
-          <h1>Joue à la belote en ligne, classé comme aux échecs</h1>
+          <h1>Joue à la belote en ligne, en classé</h1>
           <p className="cc-stats">
             {online ? (
               <>
@@ -282,7 +282,7 @@ function RatingExplainer() {
       <h2>Comment marche la cote</h2>
       <ul className="facts">
         <li>
-          <b>Glicko-2</b>, l'algorithme des grands sites d'échecs : une cote, une fiabilité (RD) et une volatilité.
+          <b>Glicko-2</b>, un algorithme de classement éprouvé : une cote, une fiabilité (RD) et une volatilité.
         </li>
         <li>Tes 10 à 15 premières parties bougent beaucoup (cote provisoire, marquée « ? »), puis tout se stabilise.</li>
         <li>On calcule l'écart entre les deux équipes : battre plus fort rapporte plus, perdre contre plus faible coûte cher.</li>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installe Capot sur un serveur Ubuntu (Oracle Cloud « Always Free » ou autre).
+# Installe La Capote sur un serveur Ubuntu (Oracle Cloud « Always Free » ou autre).
 #   bash setup.sh capot.duckdns.org
 # Le script peut être relancé sans risque (par ex. pour changer d'adresse).
 set -euo pipefail

@@ -22,7 +22,7 @@ const fmtFull = (t: number) =>
   new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 /**
- * Suivi de cote façon site d'échecs : périodes, bilan (actuel, variation, record, plus bas),
+ * Suivi de cote : périodes, bilan (actuel, variation, record, plus bas),
  * rangs en bandes de couleur et infobulle au survol ou au doigt.
  * `points[0]` est le point de départ (cote initiale) ; chaque point suivant est une partie.
  */

@@ -1,4 +1,4 @@
-// Personnages de l'entraînement : chacun a une cote Elo (comme les robots des sites d'échecs).
+// Personnages de l'entraînement : chacun a une cote Elo.
 // L'Elo règle la force de l'IA (voir skillFor dans le moteur) ; jouer contre eux ne change pas ta cote.
 import { BOT_ELO_MAX, BOT_ELO_MIN } from '@belote/engine';
 

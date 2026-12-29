@@ -1,6 +1,6 @@
-# ♠♥ Capot
+# ♠♥ La Capote
 
-Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parties classées en temps réel, cote **Glicko-2** par cadence, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
+Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par cadence, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
 
 ## Ce qui est déjà là
 
@@ -18,11 +18,11 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - IA qui compte les cartes, déduit les coupes et « charge » son partenaire maître. Sa force se règle par un Elo de 200 à 2000 : en dessous, elle joue des cartes au hasard, oublie les plis passés, ne repère pas les coupes et se trompe aux enchères.
 
 **La compétition**
-- **Glicko-2**, l'algorithme utilisé par les grands sites d'échecs : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
+- **Glicko-2**, un algorithme de classement éprouvé : cote, fiabilité (RD) et volatilité. Il est adapté au 2 contre 2 (écart moyen entre les deux équipes, mais ampleur personnelle selon ton RD).
 - Une cote par variante et par cadence. Belote en **501 points**, coinche en **701 points** ; la cadence règle le temps par coup : Belote **Blitz** 8 s, **Rapide** 15 s, **Classique** 30 s ; Coinche Blitz 10 s, Rapide 15 s, Classique 30 s.
 - Cote provisoire « ? » au début. Le RD remonte en cas d'inactivité.
 - 9 rangs, de Bois à Légende, avec barre de progression, promotions et rétrogradations.
-- Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche, comme aux échecs.
+- Avant chaque partie classée, l'aperçu « +X / −Y » s'affiche : ce que tu gagnes ou perds.
 - File d'attente par cadence, appariement par cote avec une fenêtre qui s'élargit (±100, puis +20 par seconde). Les équipes sont équilibrées : le plus fort joue avec le plus faible.
 - Anti-abandon : quitter une partie classée compte comme une défaite, et le partenaire ne perd pas de points.
 - Classement par cadence, profils avec courbe de cote, record, % de contrats réussis, capots, belotes, plis par donne et dernières parties.
@@ -36,7 +36,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - **Dernière carte jouée automatiquement** : il n'y a plus le choix, elle part toute seule dès que c'est ton tour.
 - Atouts mis en surbrillance dans la main et dans le pli. Un fil d'événements dit ce qui vient de se passer (« Marcel annonce 90 ♠ », « Pli pour Josette (+24) », « Annonces pour nous : Tierce (+20) »).
 - Cartes animées (motion) : chaque carte part de la main du joueur et se pose sur le tas au centre, un peu décalée vers lui et légèrement de travers, comme sur une vraie table. Au ramassage, les 4 cartes se resserrent en un paquet qui glisse vers le gagnant.
-- **Pré-sélection** (comme un pré-coup aux échecs) : touche une carte avant ton tour, elle part dès que c'est à toi.
+- **Pré-sélection** : touche une carte avant ton tour, elle part dès que c'est à toi.
 - Chrono visuel autour de l'avatar, sons synthétisés, vibration à ton tour, raccourcis clavier (1-8, Espace).
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
 - **Amis** : ajoute un joueur par son pseudo ou depuis son profil, accepte ou refuse les demandes, vois qui est en ligne ou en partie.
@@ -47,7 +47,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
   - tu règles l'Elo de chacun des trois autres joueurs, partenaire compris (par exemple partenaire à 1200, adversaires à 300 et 600) ;
   - le profil montre un « niveau estimé contre l'IA », calculé comme un Elo, et ton bilan contre chaque personnage.
 - Profil : courbe de cote interactive (7 j, 30 j, 3 mois, tout), avec rangs en couleur, record, plus bas et variation.
-- Interface façon site d'échecs : barre latérale, gros boutons verts en relief, cartes de joueur avec pendule (case blanche pour celui qui joue, rouge sous 5 s), et sur grand écran un panneau qui liste les plis comme une liste de coups.
+- Interface claire : barre latérale, gros boutons verts en relief, cartes de joueur avec pendule (case blanche pour celui qui joue, rouge sous 5 s), et sur grand écran un panneau qui liste les plis comme une liste de coups.
 - Le jeu tourne dans le sens des aiguilles d'une montre : après toi, c'est le joueur à ta gauche.
 
 **La sécurité**

@@ -37,7 +37,7 @@ export function AuthDialog() {
   }
 
   return (
-    <Dialog title={upgrading ? 'Garde ta progression' : 'Rejoindre Capot'} onClose={close}>
+    <Dialog title={upgrading ? 'Garde ta progression' : 'Rejoindre La Capote'} onClose={close}>
       <div className="seg full" role="tablist">
         <button role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => setTab('login')}>
           Connexion

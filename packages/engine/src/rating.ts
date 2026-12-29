@@ -1,5 +1,5 @@
 // Classement Glicko-2 (Glickman, 2012) adapté au jeu par équipes de 2.
-// C'est l'algorithme utilisé par la plupart des plateformes d'échecs modernes : chaque joueur a
+// Algorithme de classement éprouvé : chaque joueur a
 //   - une cote (rating), - un écart de fiabilité (RD), - une volatilité.
 // Un joueur nouveau (RD élevé) bouge vite ; un joueur établi bouge peu, sauf résultats surprenants.
 
@@ -126,7 +126,7 @@ export function updateTeams(teams: [Rating[], Rating[]], winnerTeam: 0 | 1 | nul
   }) as [Rating[], Rating[]];
 }
 
-/** Aperçu "+X / -Y" avant la partie (comme sur les sites d'échecs). */
+/** Aperçu "+X / -Y" avant la partie. */
 export function previewDeltas(teams: [Rating[], Rating[]]): { win: number; loss: number }[][] {
   const winA = updateTeams(teams, 0);
   const winB = updateTeams(teams, 1);

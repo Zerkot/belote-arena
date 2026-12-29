@@ -1,4 +1,4 @@
-// Modes de jeu classés : chacun a sa propre cote, comme Bullet / Blitz / Rapide aux échecs.
+// Modes de jeu classés : chacun a sa propre cote, selon la cadence (Blitz / Rapide / Classique).
 // Belote en 501 points, coinche en 701 : la cadence ne change que le temps par coup.
 
 export type Variant = 'belote' | 'coinche';

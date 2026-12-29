@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'gg.capot.app',
-  appName: 'Capot',
+  appName: 'La Capote',
   webDir: 'dist',
   backgroundColor: '#082a21',
   android: { allowMixedContent: false },
