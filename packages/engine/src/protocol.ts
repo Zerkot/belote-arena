@@ -66,7 +66,9 @@ export interface PrivateLobby {
   code: string;
   mode: ModeId;
   hostUserId: number;
-  seats: ({ userId: number | null; name: string; isBot: boolean } | null)[];
+  /** Partie classée entre amis : 4 joueurs inscrits, sans IA, l'ELO de chacun compte. */
+  ranked: boolean;
+  seats: ({ userId: number | null; name: string; isBot: boolean; isGuest?: boolean } | null)[];
 }
 
 export type FriendStatus = 'online' | 'playing' | 'offline';

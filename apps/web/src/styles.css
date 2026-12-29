@@ -4802,3 +4802,54 @@ input {
     flex: 1;
   }
 }
+
+/* ---------------------------------------------------------------- table privée : amicale ou classée */
+.ranked-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.ranked-switch button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #151a28;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ranked-switch button:disabled {
+  cursor: default;
+}
+.ranked-switch button small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ranked-switch button.on {
+  border-color: var(--us);
+  background: rgba(110, 226, 107, 0.1);
+}
+.ranked-switch button.on.ranked {
+  border-color: var(--need);
+  background: rgba(255, 210, 63, 0.1);
+}
+.ranked-switch button.on.ranked b {
+  color: var(--need);
+}
+.lobby-seat small.warn {
+  color: var(--them);
+}
+.lobby-block {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 138, 101, 0.12);
+  color: var(--them);
+  font-size: 13px;
+  font-weight: 600;
+}

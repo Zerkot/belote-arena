@@ -41,7 +41,7 @@ Belote en ligne **compétitive**, pensée comme une plateforme d'échecs : parti
 - Reconnexion automatique : tu retrouves ta table après une coupure. En cas d'absence, l'IA joue pour toi et le bouton « Je suis là » te rend la main.
 - **Amis** : ajoute un joueur par son pseudo ou depuis son profil, accepte ou refuse les demandes, vois qui est en ligne ou en partie.
 - **Parties entre amis** : invite un ami en un clic (variante et cadence au choix) ; il reçoit une invitation à rejoindre ta table privée. Depuis une table privée, tu peux aussi inviter tes amis en ligne.
-- Tables privées avec code à 5 lettres, complétées par l'IA si besoin.
+- Tables privées avec code à 5 lettres. L'hôte choisit **amicale** (l'IA complète les places vides, pas d'ELO) ou **classée** (4 joueurs inscrits, sans IA : l'ELO de chacun compte, quitter en cours de partie = défaite).
 - Entraînement contre l'IA, **sans toucher à ta cote** (elle ne bouge qu'en multijoueur classé) :
   - dix personnages illustrés, de Léo (250) au Professeur (2000) ;
   - tu règles l'Elo de chacun des trois autres joueurs, partenaire compris (par exemple partenaire à 1200, adversaires à 300 et 600) ;

@@ -96,6 +96,9 @@ export const net = {
   privateKick(seat: number) {
     socket?.emit('private:kick', { seat });
   },
+  privateRanked(ranked: boolean) {
+    socket?.emit('private:ranked', { ranked });
+  },
   privateStart() {
     socket?.emit('private:start');
   },

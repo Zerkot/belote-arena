@@ -17,7 +17,16 @@ interface PrivateState {
   code: string;
   mode: ModeId;
   hostUserId: number;
-  seats: ({ userId: number | null; name: string; isBot: boolean } | null)[];
+  ranked: boolean;
+  seats: ({ userId: number | null; name: string; isBot: boolean; isGuest?: boolean } | null)[];
+}
+
+/** Pourquoi une table privée ne peut pas être lancée en classé (null si elle le peut). */
+export function rankedBlocker(seats: PrivateState['seats']): string | null {
+  if (seats.some((s) => !s)) return 'Il faut 4 joueurs à la table pour jouer en classé';
+  if (seats.some((s) => s!.isBot)) return 'Pas d’IA dans une partie classée : retire-la ou invite un ami';
+  if (seats.some((s) => s!.isGuest)) return 'Tous les joueurs doivent avoir un compte pour jouer en classé';
+  return null;
 }
 
 const BOT_NAMES = ['Marcel', 'Josette', 'Raymond', 'Ginette', 'Lucien', 'Paulette', 'Gaston', 'Simone', 'René', 'Odette', 'Fernand', 'Huguette'];
@@ -126,6 +135,7 @@ export class Lobby {
     socket.on('private:bot', guard((p: { seat: unknown }) => this.privateBot(uid, p?.seat)));
     socket.on('private:kick', guard((p: { seat: unknown }) => this.privateKick(uid, p?.seat)));
     socket.on('private:start', guard(() => this.privateStart(socket, uid)));
+    socket.on('private:ranked', guard((p: { ranked: unknown }) => this.privateRanked(socket, user, p?.ranked)));
     socket.on('private:leave', guard(() => this.leavePrivate(uid)));
     socket.on('friends:list', guard(() => socket.emit('friends:state', this.friendsState(uid))));
     socket.on('friends:request', guard((p: { username: unknown }) => this.friendRequest(socket, user, p?.username)));
@@ -366,7 +376,7 @@ export class Lobby {
   // ------------------------------------------------------------------ tables privées
 
   private privateView(p: PrivateState): PrivateLobby {
-    return { code: p.code, mode: p.mode, hostUserId: p.hostUserId, seats: p.seats.map((s) => (s ? { ...s } : null)) };
+    return { code: p.code, mode: p.mode, hostUserId: p.hostUserId, ranked: p.ranked, seats: p.seats.map((s) => (s ? { ...s } : null)) };
   }
 
   private emitPrivate(p: PrivateState) {
@@ -385,7 +395,8 @@ export class Lobby {
       code,
       mode: isModeId(mode) ? mode : 'rapide',
       hostUserId: user.id,
-      seats: [{ userId: user.id, name: user.username, isBot: false }, null, null, null],
+      ranked: false,
+      seats: [{ userId: user.id, name: user.username, isBot: false, isGuest: !!user.is_guest }, null, null, null],
     };
     this.privates.set(code, p);
     this.userPrivate.set(user.id, code);
@@ -402,7 +413,7 @@ export class Lobby {
     if (free < 0) return socket.emit('error:msg', 'Table complète');
     this.leaveQueues(user.id, false);
     this.leavePrivate(user.id);
-    p.seats[free] = { userId: user.id, name: user.username, isBot: false };
+    p.seats[free] = { userId: user.id, name: user.username, isBot: false, isGuest: !!user.is_guest };
     this.userPrivate.set(user.id, code);
     this.emitPrivate(p);
   }
@@ -426,6 +437,7 @@ export class Lobby {
     const p = this.privateOf(uid);
     const seat = Number(seatRaw);
     if (!p || p.hostUserId !== uid || !Number.isInteger(seat) || seat < 0 || seat > 3 || p.seats[seat]) return;
+    if (p.ranked) return this.emitUser(uid, 'error:msg', 'Pas d’IA dans une partie classée');
     const used = new Set(p.seats.filter(Boolean).map((s) => s!.name.replace(' (IA)', '')));
     p.seats[seat] = { userId: null, name: this.botSeat(used).name, isBot: true };
     this.emitPrivate(p);
@@ -445,9 +457,27 @@ export class Lobby {
     this.emitPrivate(p);
   }
 
+  private privateRanked(socket: Socket, user: UserRow, on: unknown) {
+    const p = this.privateOf(user.id);
+    if (!p || p.hostUserId !== user.id) return;
+    if (on === true && user.is_guest) return socket.emit('error:msg', 'Crée un compte pour jouer en classé');
+    p.ranked = on === true;
+    this.emitPrivate(p);
+  }
+
   private privateStart(socket: Socket, uid: number) {
     const p = this.privateOf(uid);
     if (!p || p.hostUserId !== uid) return;
+    if (p.ranked) {
+      const why = rankedBlocker(p.seats);
+      if (why) return socket.emit('error:msg', why);
+      const seats = p.seats.map((s) => this.humanSeat({ userId: s!.userId!, name: s!.name, rating: this.store.rating(s!.userId!, p.mode) }));
+      if (seats.some((s) => this.roomOf(s.userId!))) return socket.emit('error:msg', 'Un joueur est déjà en partie');
+      this.privates.delete(p.code);
+      for (const s of p.seats) if (s?.userId != null) this.userPrivate.delete(s.userId);
+      this.launch('ranked', p.mode, seats);
+      return;
+    }
     const used = new Set<string>();
     const seats: RoomSeat[] = p.seats.map((s) => {
       if (!s) return this.botSeat(used);

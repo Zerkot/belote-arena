@@ -111,7 +111,7 @@ export function Friends() {
         <div className="panel-head">
           <h2>Partie entre amis</h2>
         </div>
-        <p className="muted">Invite tes amis connectés : ils rejoignent ta table privée, et l'IA complète les places vides. Non classée.</p>
+        <p className="muted">Invite tes amis connectés : ils rejoignent ta table privée, À la table, choisis amicale (l'IA complète les places vides) ou classée : à 4 amis inscrits, l'ELO de chacun compte.</p>
         <div className="row wrap friend-mode">
           <VariantSwitch />
           <div className="seg" role="tablist" aria-label="Cadence">

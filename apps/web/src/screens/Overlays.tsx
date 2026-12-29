@@ -59,6 +59,15 @@ export function PrivateLobbyDialog() {
   const [copied, setCopied] = useState(false);
   if (!lobby) return null;
   const host = lobby.hostUserId === me;
+  const ranked = lobby.ranked;
+  const filled = lobby.seats.filter(Boolean).length;
+  const blocker = !lobby.seats.every(Boolean)
+    ? `Il faut 4 joueurs à la table (${filled}/4)`
+    : lobby.seats.some((s) => s!.isBot)
+      ? 'Retire l’IA : une partie classée se joue à 4 joueurs'
+      : lobby.seats.some((s) => s!.isGuest)
+        ? 'Tous les joueurs doivent avoir un compte'
+        : null;
   const seatBox = (seat: number) => {
     const s = lobby.seats[seat];
     return (
@@ -67,6 +76,7 @@ export function PrivateLobbyDialog() {
           <>
             <b>{s.name}</b>
             {s.userId === lobby.hostUserId && <small>hôte</small>}
+            {ranked && s.isGuest && <small className="warn">invité</small>}
             {host && s.userId !== me && (
               <button className="link" onClick={() => net.privateKick(seat)}>
                 Retirer
@@ -78,7 +88,7 @@ export function PrivateLobbyDialog() {
             <button className="btn ghost small" onClick={() => net.privateSeat(seat)}>
               S'asseoir ici
             </button>
-            {host && (
+            {host && !ranked && (
               <button className="link" onClick={() => net.privateBot(seat)}>
                 + IA
               </button>
@@ -105,6 +115,17 @@ export function PrivateLobbyDialog() {
           {copied ? 'Copié' : 'Copier'}
         </button>
       </div>
+      <div className="ranked-switch" role="radiogroup" aria-label="Type de partie">
+        <button role="radio" aria-checked={!ranked} className={!ranked ? 'on' : ''} disabled={!host} onClick={() => net.privateRanked(false)}>
+          <b>Amicale</b>
+          <small>L'ELO ne bouge pas</small>
+        </button>
+        <button role="radio" aria-checked={ranked} className={ranked ? 'on ranked' : ''} disabled={!host} onClick={() => net.privateRanked(true)}>
+          <b>Classée</b>
+          <small>L'ELO de chacun compte</small>
+        </button>
+      </div>
+      {!host && <p className="muted small">C'est l'hôte qui choisit.</p>}
       <div className="lobby-teams">
         <div>
           <h4>Équipe A</h4>
@@ -117,15 +138,19 @@ export function PrivateLobbyDialog() {
           {seatBox(3)}
         </div>
       </div>
-      <p className="muted small">{MODES[lobby.mode].description} · les places vides seront prises par l'IA.</p>
+      <p className="muted small">
+        {MODES[lobby.mode].description} ·{' '}
+        {ranked ? 'partie classée : 4 joueurs inscrits, sans IA. Quitter en cours de partie compte comme une défaite.' : "les places vides seront prises par l'IA."}
+      </p>
+      {ranked && blocker && <p className="lobby-block">{blocker}</p>}
       <LobbyInvites />
       <div className="row end">
         <button className="btn ghost" onClick={() => net.leavePrivate()}>
           Quitter
         </button>
         {host && (
-          <button className="btn gold" onClick={() => net.privateStart()}>
-            Lancer la partie
+          <button className="btn gold" disabled={ranked && !!blocker} onClick={() => net.privateStart()}>
+            {ranked ? 'Lancer la partie classée' : 'Lancer la partie'}
           </button>
         )}
       </div>

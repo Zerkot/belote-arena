@@ -207,7 +207,7 @@ export function Home() {
         ) : (
           <div className="panel">
             <h2>Jouer entre amis</h2>
-            <p className="muted">Ajoute tes amis, invite-les à ta table d'un clic ou partage un code. L'IA complète les places vides. Non classée.</p>
+            <p className="muted">Ajoute tes amis, invite-les à ta table d'un clic ou partage un code. Amicale (l'IA complète les places vides) ou classée à 4 amis : l'ELO de chacun compte.</p>
             <div className="row wrap">
               <button className="btn gold" onClick={() => go('friends')}>
                 Mes amis

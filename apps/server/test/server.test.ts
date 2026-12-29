@@ -133,6 +133,39 @@ describe('serveur', () => {
     f.socket.close();
   }, 60_000);
 
+  it('table privée classée entre amis : 4 inscrits, sans IA, l’ELO compte', async () => {
+    const tokens: string[] = [];
+    for (const name of ['Pote1', 'Pote2', 'Pote3', 'Pote4']) tokens.push((await post('/api/auth/register', { username: name, password: 'motdepasse' })).body.token);
+    const [h, ...others] = tokens.map(autoClient);
+    let last: any = null;
+    h!.socket.on('private:lobby', (l: any) => (last = l));
+    const until = async (f: () => boolean) => {
+      for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 20));
+      expect(f()).toBe(true);
+    };
+    h!.socket.emit('private:create', { mode: 'blitz' });
+    await until(() => !!last);
+    h!.socket.emit('private:ranked', { ranked: true });
+    await until(() => last.ranked === true);
+    // incomplet : refusé
+    const err = new Promise<string>((r) => h!.socket.once('error:msg', r));
+    h!.socket.emit('private:start');
+    expect(await err).toMatch(/4 joueurs/);
+    // pas d'IA en classé
+    const err2 = new Promise<string>((r) => h!.socket.once('error:msg', r));
+    h!.socket.emit('private:bot', { seat: 1 });
+    expect(await err2).toMatch(/IA/);
+    for (const c of others) c.socket.emit('private:join', { code: last.code });
+    await until(() => last.seats.every(Boolean));
+    h!.socket.emit('private:start');
+    const results = await Promise.all([h!, ...others].map((c) => c.over));
+    expect(results[0]!.ranked).toBe(true);
+    expect(new Set(results.map((r) => r.roomId)).size).toBe(1);
+    const prof = (await (await fetch(`${base}/api/profile/Pote1`)).json()) as ProfileResponse;
+    expect(prof.ratings.find((r) => r.mode === 'blitz')?.games).toBe(1);
+    for (const c of [h!, ...others]) c.socket.close();
+  }, 60_000);
+
   it('refuse un socket sans jeton valide', async () => {
     const s = ioc(base, { auth: { token: 'nope' }, transports: ['websocket'] });
     const err = await new Promise<Error>((r) => s.on('connect_error', r));
