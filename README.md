@@ -126,12 +126,12 @@ L'offre gratuite d'alwaysdata (hébergeur français) fait tourner le serveur Nod
 3. *Web → Sites → Ajouter un site* : type **Node.js**, adresse `<compte>.alwaysdata.net`. Commande et variables :
 
    - Commande : `node --disable-warning=ExperimentalWarning --max-old-space-size=160 server.js`
-   - Répertoire de travail : `capot`
+   - Répertoire de travail : `capot` (le workflow le règle aussi tout seul s'il est vide)
    - Environnement : `NODEJS_VERSION=22 NODE_ENV=production WEB_DIST=web PUBLIC_URL=https://<compte>.alwaysdata.net`
 
 4. *Profil → Gestion des jetons* : crée un jeton d'API.
 5. Sur GitHub, *Settings → Secrets and variables → Actions*, ajoute `ALWAYSDATA_ACCOUNT` (nom du compte), `ALWAYSDATA_PASSWORD` (mot de passe SSH), `ALWAYSDATA_API_TOKEN` et `ALWAYSDATA_SITE_ID` (numéro du site, visible dans l'adresse de sa page d'administration). `ALWAYSDATA_SSH_HOST` est facultatif (par défaut `ssh-<compte>.alwaysdata.net`).
-6. Dans l'onglet *Actions*, relance « Mise en ligne alwaysdata ».
+6. Dans l'onglet *Actions*, relance « Mise en ligne alwaysdata ». Après le redémarrage, il vérifie que le site répond ; sinon, son journal affiche le diagnostic (réglages du site, lancement d'essai, journaux d'alwaysdata).
 
 ### Oracle Cloud « Always Free » (gratuit)
 
