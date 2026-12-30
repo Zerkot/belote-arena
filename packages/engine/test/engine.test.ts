@@ -101,13 +101,13 @@ describe('comptage des points', () => {
     while (g.phase !== 'handEnd' && guard++ < 200) {
       const actor = actorToPlay(g);
       if (actor === null) advance(g, seededRng(0));
-      else applyAction(g, actor, botAction(viewFor(g, actor)));
+      else applyAction(g, actor, botAction(viewFor(g, actor), 1450));
     }
   }
   it('une donne totalise 162 points (ou 252 en capot) + belote', () => {
     for (let seed = 1; seed < 150; seed++) {
       const g = createGame({ targetScore: 1001 }, seededRng(seed), seed % 4);
-      while (g.phase === 'bidding1' || g.phase === 'bidding2') applyAction(g, g.turn, botAction(viewFor(g, g.turn)));
+      while (g.phase === 'bidding1' || g.phase === 'bidding2') applyAction(g, g.turn, botAction(viewFor(g, g.turn), 1450));
       if (g.phase === 'handEnd') continue;
       playOut(g);
       const r = g.lastResult!;
@@ -178,7 +178,8 @@ describe('parties complètes entre bots', () => {
           continue;
         }
         const v = viewFor(g, actor);
-        const a = botAction(v, seed % 3 === 0 ? 'easy' : 'normal', rng);
+        // 1450 : IA sans calcul (rapide) ; quelques parties avec l'IA qui calcule
+        const a = botAction(v, seed % 3 === 0 ? 'easy' : seed % 10 === 1 ? 'hard' : 1450, rng);
         if (a.type === 'play') expect(v.legal).toContain(a.card);
         applyAction(g, actor, a);
       }
@@ -188,7 +189,7 @@ describe('parties complètes entre bots', () => {
     const rate = takesMade / takes;
     // Les bots doivent réussir la majorité de leurs contrats
     expect(rate).toBeGreaterThan(0.55);
-  });
+  }, 120_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -204,7 +205,7 @@ function playToHandEnd(g: GameState, seed = 0) {
   while (g.phase !== 'handEnd' && guard++ < 400) {
     const actor = actorToPlay(g);
     if (actor === null) advance(g, rng);
-    else applyAction(g, actor, botAction(viewFor(g, actor), 'normal', rng));
+    else applyAction(g, actor, botAction(viewFor(g, actor), 1450, rng));
   }
 }
 
@@ -362,14 +363,14 @@ describe('coinche : parties complètes entre bots', () => {
           continue;
         }
         const v = viewFor(g, actor);
-        const a = botAction(v, seed % 3 === 0 ? 'easy' : seed % 3 === 1 ? 'normal' : 'hard', rng);
+        const a = botAction(v, seed % 3 === 0 ? 'easy' : seed % 10 === 1 ? 'hard' : 1450, rng);
         if (a.type === 'play') expect(v.legal).toContain(a.card);
         applyAction(g, actor, a);
       }
       expect(g.phase).toBe('gameOver');
     }
     expect(made / played).toBeGreaterThan(0.6);
-  });
+  }, 120_000);
 });
 
 describe('coinche : annonces', () => {
@@ -469,7 +470,7 @@ describe('dernier pli', () => {
     while (g.tricks.length < 3 && guard++ < 200) {
       const actor = actorToPlay(g);
       if (actor === null) advance(g, rng);
-      else applyAction(g, actor, botAction(viewFor(g, actor, { history: true }), 'normal', rng));
+      else applyAction(g, actor, botAction(viewFor(g, actor, { history: true }), 1450, rng));
     }
     const v = viewFor(g, 0);
     expect(v.tricks).toHaveLength(3);

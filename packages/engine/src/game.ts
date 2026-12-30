@@ -765,7 +765,8 @@ export function viewFor(state: GameState, seat: Seat | null, opts: { history?: b
     dealer: state.dealer,
     hand: seat === null ? [] : sortHand(state.hands[seat]!, state.trump),
     handCounts: state.hands.map((h) => h.length),
-    turned: showTurned ? state.turned : null,
+    // La retourne a été vue de tous : l'IA (vue `history`) s'en souvient pendant le jeu
+    turned: showTurned || (opts.history && state.phase === 'playing') ? state.turned : null,
     bids: state.bids.slice(),
     auction: state.auction.slice(),
     contract: state.contract ? { ...state.contract } : null,

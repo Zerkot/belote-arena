@@ -3,7 +3,7 @@
 
 import { Card, Rank, Suit, SUITS, Trump, cardPoints, cardStrength, fullDeck, isSuit, rankOf, suitOf } from './cards.js';
 import { findDeclarations } from './declarations.js';
-import { Action, CAPOT_VALUE, PlayerView, Seat, TrickCard, beats, partnerOf, teamOf, trickWinnerIndex } from './game.js';
+import { Action, CAPOT_VALUE, PlayerView, Seat, TrickCard, beats, legalCards, partnerOf, teamOf, trickWinnerIndex } from './game.js';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
 
@@ -31,6 +31,13 @@ export interface BotSkill {
   bidMargin: number;
   coincheBar: number;
   capot: boolean;
+  /**
+   * Nombre de donnes imaginées avant chaque carte (0 = jeu « au feeling »). Les IA fortes
+   * répartissent au hasard les cartes qu'elles n'ont pas vues (en respectant ce qu'elles savent :
+   * coupes, annonces), jouent la fin de la donne dans leur tête pour chaque carte possible,
+   * et gardent celle qui rapporte le plus en moyenne.
+   */
+  search: number;
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -50,6 +57,7 @@ export function skillFor(strength: BotStrength = 'normal'): BotSkill {
     bidMargin: 14 - 2 * u,
     coincheBar: 66 - 6 * u,
     capot: elo >= 1000,
+    search: elo < 1500 ? 0 : Math.round(4 + ((elo - 1500) / 500) * 36),
   };
 }
 
@@ -85,6 +93,7 @@ export function botAction(view: PlayerView, strength: BotStrength = 'normal', ra
   if (!legal.length) throw new Error('Bot appelé hors de son tour');
   if (legal.length === 1) return { type: 'play', card: legal[0]! };
   if (skill.randomPlay > 0 && rand() < skill.randomPlay) return { type: 'play', card: legal[Math.floor(rand() * legal.length)]! };
+  if (skill.search > 0) return { type: 'play', card: searchPlay(view, seat, skill, rand) };
   return { type: 'play', card: choosePlay(view, seat, skill) };
 }
 
@@ -435,3 +444,204 @@ function isWinnerSafe(card: Card, led: Suit, seat: Seat, k: Knowledge, trick: Tr
   }
   return true;
 }
+
+// ---------------------------------------------------------------------------
+// Jeu calculé (IA fortes) : donnes imaginées et fin de donne jouée « de tête »
+
+/** Politique de jeu utilisée pendant les fins de donne imaginées : le jeu « au feeling », sans oubli. */
+const ROLLOUT_SKILL: BotSkill = { ...skillFor(1600), memory: 8, randomPlay: 0, search: 0 };
+/** Temps de réflexion maximal par carte (ms) : au-delà, on joue avec les donnes déjà imaginées. */
+const SEARCH_BUDGET_MS = 160;
+
+interface SimTrick {
+  leader: Seat;
+  cards: TrickCard[];
+  winner: Seat;
+  points: number;
+}
+
+/** Répartit les cartes non vues entre les trois autres joueurs, en respectant les coupes connues. */
+function sampleHands(view: PlayerView, seat: Seat, k: Knowledge, rand: () => number): Card[][] | null {
+  const trump = k.trump;
+  const known = new Map<Card, Seat>();
+  // Cartes annoncées (tierce, carré…) et pas encore jouées : on sait qui les a
+  for (const d of view.declarations) if (d.seat !== seat) for (const c of d.cards) if (k.unseen.has(c)) known.set(c, d.seat);
+  // Belote : le preneur a ramassé la retourne
+  if (view.turned && view.taker !== null && view.taker !== seat && k.unseen.has(view.turned)) known.set(view.turned, view.taker);
+  const others = [0, 1, 2, 3].filter((s) => s !== seat);
+  // Celui qui a pris (ou annoncé le contrat) a presque toujours de l'atout
+  const bidder = view.contract?.seat ?? view.taker;
+  const minTrumps = !isSuit(trump) || bidder === null || bidder === seat ? 0 : view.contract ? 3 : 2;
+  const trumpsOf = (hands: Card[][], s: Seat) =>
+    hands[s]!.filter((c) => suitOf(c) === trump).length +
+    view.tricks.reduce((n, t) => n + t.cards.filter((x) => x.seat === s && suitOf(x.card) === trump).length, 0) +
+    view.trick.filter((x) => x.seat === s && suitOf(x.card) === trump).length;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const useVoids = attempt < 30;
+    const usePrior = attempt < 20;
+    const hands: Card[][] = [[], [], [], []];
+    const room = view.handCounts.slice();
+    room[seat] = 0;
+    for (const [c, s] of known) {
+      hands[s]!.push(c);
+      room[s]!--;
+    }
+    if (others.some((s) => room[s]! < 0)) return null;
+    const pool = [...k.unseen].filter((c) => !known.has(c));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    const can = (s: Seat, c: Card) => !useVoids || !k.voids[s]!.has(suitOf(c));
+    // Les cartes les plus contraintes d'abord
+    pool.sort((a, b) => others.filter((s) => can(s, a)).length - others.filter((s) => can(s, b)).length);
+    let ok = true;
+    for (const c of pool) {
+      const eligible = others.filter((s) => room[s]! > 0 && can(s, c));
+      if (!eligible.length) {
+        ok = false;
+        break;
+      }
+      const total = eligible.reduce((n, s) => n + room[s]!, 0);
+      let r = rand() * total;
+      let pick = eligible[0]!;
+      for (const s of eligible) {
+        r -= room[s]!;
+        if (r < 0) {
+          pick = s;
+          break;
+        }
+      }
+      hands[pick]!.push(c);
+      room[pick]!--;
+    }
+    if (ok && others.every((s) => room[s] === 0)) {
+      if (usePrior && minTrumps && trumpsOf(hands, bidder!) < minTrumps && rand() < 0.85) continue;
+      hands[seat] = view.hand.slice();
+      return hands;
+    }
+  }
+  return null;
+}
+
+/** Joue la fin de la donne avec ces mains ; renvoie l'écart de score (mon équipe − l'autre) de la donne. */
+function rollout(view: PlayerView, seat: Seat, hands: Card[][], first: Card | null, leader: Seat = seat): number {
+  const trump = view.trump!;
+  const h = hands.map((x) => x.slice());
+  const tricks: SimTrick[] = view.tricks.map((t) => ({ leader: t.leader, cards: t.cards, winner: t.winner, points: t.points }));
+  let trick: TrickCard[] = view.trick.slice();
+  const play = (s: Seat, c: Card) => {
+    h[s]!.splice(h[s]!.indexOf(c), 1);
+    trick.push({ seat: s, card: c });
+  };
+  if (first) play(seat, first);
+  for (let guard = 0; guard < 40; guard++) {
+    if (trick.length === 4) {
+      const winner = trick[trickWinnerIndex(trick, trump)]!.seat;
+      let points = trick.reduce((n, t) => n + cardPoints(t.card, trump), 0);
+      if (tricks.length === 7) points += 10;
+      tricks.push({ leader: trick[0]!.seat, cards: trick, winner, points });
+      trick = [];
+      if (tricks.length === 8) break;
+      continue;
+    }
+    const s = trick.length ? (trick[0]!.seat + trick.length) % 4 : tricks.length ? tricks[tricks.length - 1]!.winner : leader;
+    const legal = legalCards(h[s]!, trick, trump, s);
+    const card =
+      legal.length === 1
+        ? legal[0]!
+        : choosePlay({ ...view, seat: s, hand: h[s]!, legal, trick, tricks: tricks as PlayerView['tricks'], turn: s } as PlayerView, s, ROLLOUT_SKILL);
+    play(s, card);
+  }
+  return handSwing(view, seat, tricks, hands);
+}
+
+/** Score de la donne (approximation des règles de décompte), du point de vue de mon équipe. */
+function handSwing(view: PlayerView, seat: Seat, tricks: SimTrick[], hands: Card[][]): number {
+  const trump = view.trump!;
+  const me = teamOf(seat);
+  const pts = [0, 0];
+  const won = [0, 0];
+  for (const t of tricks) {
+    pts[teamOf(t.winner)]! += t.points;
+    won[teamOf(t.winner)]! += 1;
+  }
+  const capot = won[0] === 8 ? 0 : won[1] === 8 ? 1 : null;
+  // Belote-rebelote : à l'équipe qui avait la dame et le roi d'atout
+  const bel = [0, 0];
+  if (isSuit(trump)) {
+    for (let s = 0; s < 4; s++) {
+      const had = (c: Card) => hands[s]!.includes(c) || tricks.some((t) => t.cards.some((x) => x.seat === s && x.card === c));
+      if (had(`K${trump}`) && had(`Q${trump}`)) bel[teamOf(s)] = 20;
+    }
+  }
+  const ann = [0, 0];
+  if (view.declTeam !== null) for (const d of view.declarations) if (teamOf(d.seat) === view.declTeam) ann[teamOf(d.seat)]! += d.value;
+  const scored = [0, 0];
+  if (view.contract) {
+    const c = view.contract;
+    const T = teamOf(c.seat);
+    const D = 1 - T;
+    const cardPts = [pts[0]!, pts[1]!];
+    if (capot !== null) {
+      cardPts[capot] = CAPOT_VALUE;
+      cardPts[1 - capot] = 0;
+    }
+    const attack = cardPts[T]! + bel[T]! + ann[T]!;
+    const defense = cardPts[D]! + bel[D]! + ann[D]!;
+    const made = c.value === CAPOT_VALUE ? capot === T : attack >= c.value && attack > defense;
+    if (made) {
+      scored[T] = c.value * c.coinche + (c.coinche === 1 ? cardPts[T]! : 160) + bel[T]! + ann[T]!;
+      scored[D] = c.coinche === 1 ? cardPts[D]! + bel[D]! + ann[D]! : bel[D]!;
+    } else {
+      scored[D] = c.value * c.coinche + 160 + bel[D]! + ann[D]! + ann[T]!;
+      scored[T] = bel[T]!;
+    }
+  } else {
+    const T = view.taker !== null ? teamOf(view.taker) : me;
+    const D = 1 - T;
+    if (capot !== null) {
+      pts[capot] = 252;
+      pts[1 - capot] = 0;
+    }
+    const tot = [pts[0]! + bel[0]!, pts[1]! + bel[1]!];
+    if (tot[T]! > tot[D]!) {
+      scored[T] = tot[T]!;
+      scored[D] = tot[D]!;
+    } else if (tot[T]! < tot[D]!) {
+      scored[D] = (capot === D ? 252 : 162) + bel[D]!;
+      scored[T] = bel[T]!;
+    } else {
+      scored[D] = tot[D]!;
+      scored[T] = bel[T]!;
+    }
+  }
+  return scored[me]! - scored[1 - me]!;
+}
+
+function searchPlay(view: PlayerView, seat: Seat, skill: BotSkill, rand: () => number): Card {
+  const legal = view.legal;
+  const k = analyse(view, seat, ROLLOUT_SKILL);
+  const total = new Map<Card, number>(legal.map((c) => [c, 0]));
+  const start = Date.now();
+  let n = 0;
+  for (let i = 0; i < skill.search; i++) {
+    if (i >= 4 && Date.now() - start > SEARCH_BUDGET_MS) break;
+    const hands = sampleHands(view, seat, k, rand);
+    if (!hands) break;
+    // Mêmes donnes imaginées pour toutes les cartes : on compare à chance égale
+    for (const c of legal) total.set(c, total.get(c)! + rollout(view, seat, hands, c));
+    n++;
+  }
+  if (!n) return choosePlay(view, seat, skill);
+  // À égalité, la carte que le jeu « au feeling » aurait choisie
+  const instinct = choosePlay(view, seat, skill);
+  let best = instinct;
+  let bestV = total.get(instinct)!;
+  for (const [c, v] of total) if (v > bestV + 1e-9) {
+    best = c;
+    bestV = v;
+  }
+  return best;
+}
+

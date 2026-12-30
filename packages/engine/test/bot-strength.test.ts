@@ -25,7 +25,14 @@ describe('force des IA selon l’Elo', () => {
 
   it('une IA forte bat nettement une IA faible', () => {
     // La belote laisse beaucoup de place à la chance : ~75 % sur une partie en 501 (mesuré sur 400 parties)
-    expect(winRate(1600, 200, 120)).toBeGreaterThan(0.65);
+    expect(winRate(1400, 200, 120)).toBeGreaterThan(0.65);
   });
+
+  it('les IA qui calculent (1500 et plus) battent le jeu « au feeling »', () => {
+    expect(skillFor(1450).search).toBe(0);
+    expect(skillFor(2000).search).toBeGreaterThan(skillFor(1600).search);
+    // Mesuré : ~65 % sur 400 parties en 501 (2000 contre 1450)
+    expect(winRate(2000, 1450, 100)).toBeGreaterThan(0.55);
+  }, 240_000);
 
 });
