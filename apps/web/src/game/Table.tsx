@@ -737,6 +737,9 @@ function SeatBadge({
   const bubble = call ?? (bidding && lastBid ? (lastBid.take ? 'Prend' : 'Passe') : auction && lastAuction ? auctionWord(lastAuction) : null);
   const bubbleTake = bidding ? !!lastBid?.take : auction && !!lastAuction && lastAuction.kind !== 'pass';
   const isTaker = view.taker === seat;
+  // Qui jouera la première carte de la donne : visible dès la distribution, jusqu'à la première carte posée
+  const leadsFirst =
+    !dealing && view.leader === seat && view.tricks.length === 0 && view.trick.length === 0 && (bidding || auction || view.phase === 'playing');
   const tier = player.rating !== null ? tierFor(player.rating) : null;
   return (
     <div className={`seat ${pos}${active ? ' active' : ''}${!player.connected ? ' away' : ''}`}>
@@ -771,6 +774,14 @@ function SeatBadge({
           {seat === meta.mySeat ? '' : teamOf(seat) === teamOf(meta.mySeat ?? 0) ? (player.isBot ? 'IA · partenaire' : 'Partenaire') : player.isBot ? 'IA · adversaire' : 'Adversaire'}
           {!player.connected && <span className="off"> · absent</span>}
         </span>
+        {leadsFirst && (
+          <span className="lead-chip" title="Jouera la première carte de la donne">
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path d="M3 1.5l7 4.5-7 4.5z" fill="currentColor" />
+            </svg>
+            {seat === meta.mySeat ? 'Tu commences' : 'Commence'}
+          </span>
+        )}
       </div>
       <Clock active={active} deadline={meta.turnDeadline} total={meta.turnSeconds * 1000} offset={offset} practice={meta.kind === 'practice'} />
       {isTaker && view.trump && (
