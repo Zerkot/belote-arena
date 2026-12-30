@@ -23,9 +23,9 @@ export default defineConfig(({ mode }) => {
             registerType: 'autoUpdate',
             includeAssets: ['icon.svg'],
             manifest: {
-              name: 'La Capote · Belote & Coinche',
-              short_name: 'La Capote',
-              description: 'La Capote : belote et coinche en ligne classées, cote Glicko-2, rangs, classements.',
+              name: 'Le Capot · Belote & Coinche',
+              short_name: 'Le Capot',
+              description: 'Le Capot : belote et coinche en ligne classées, cote Glicko-2, rangs, classements.',
               lang: 'fr',
               theme_color: '#171c2c',
               background_color: '#171c2c',

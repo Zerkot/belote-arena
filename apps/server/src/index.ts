@@ -19,7 +19,7 @@ const adminList = env.ADMIN_USERS ?? (fs.existsSync(adminFile) ? fs.readFileSync
 const { server, close } = createApp({ dbFile, webDist, secret: env.APP_SECRET, publicUrl: env.PUBLIC_URL, admins: adminList.split(/[,\n]/) });
 
 server.listen(port, host, () => {
-  console.log(`♠ La Capote — serveur prêt sur ${host ? `[${host}]` : 'localhost'}:${port}`);
+  console.log(`♠ Le Capot — serveur prêt sur ${host ? `[${host}]` : 'localhost'}:${port}`);
 });
 process.on('uncaughtException', (e) => console.error('[uncaught]', e));
 process.on('unhandledRejection', (e) => console.error('[unhandled]', e));

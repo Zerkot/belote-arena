@@ -4,8 +4,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'fr.lacapote.app',
-  appName: 'La Capote',
+  appId: 'fr.lecapot.app',
+  appName: 'Le Capot',
   webDir: 'dist-mobile',
   backgroundColor: '#171c2c',
   android: { allowMixedContent: false },

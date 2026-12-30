@@ -1,4 +1,4 @@
-# ♠♥ La Capote
+# ♠♥ Le Capot
 
 Belote en ligne **compétitive** : parties classées en temps réel, cote **Glicko-2** par variante, rangs, classement, profils, historique et statistiques détaillées. Une seule base de code pour le **web**, l'**appli installable (PWA)** et les **applis Android / iOS (Capacitor)**.
 
@@ -182,7 +182,7 @@ L'appli iOS (et Android) embarque le site et parle au serveur en ligne (`apps/we
 ### Publier sur l'App Store
 
 1. Inscris-toi au **Apple Developer Program** (99 $ par an) : https://developer.apple.com/programs/
-2. Sur **App Store Connect** → *Apps* → **+** → *Nouvelle app* : plateforme iOS, nom « La Capote », langue français, identifiant de lot **`fr.lacapote.app`** (s'il n'est pas proposé, crée-le dans *Certificates, Identifiers & Profiles* → *Identifiers*), SKU au choix (par exemple `lacapote`).
+2. Sur **App Store Connect** → *Apps* → **+** → *Nouvelle app* : plateforme iOS, nom « Le Capot », langue français, identifiant de lot **`fr.lecapot.app`** (s'il n'est pas proposé, crée-le dans *Certificates, Identifiers & Profiles* → *Identifiers*), SKU au choix (par exemple `lecapot`).
 3. App Store Connect → *Utilisateurs et accès* → *Intégrations* → *Clés d'API App Store Connect* → **+** : accès **Admin**. Note l'**ID de l'émetteur** (Issuer ID) et l'**ID de la clé**, et télécharge le fichier `.p8` (une seule fois possible).
 4. Ton **Team ID** : https://developer.apple.com/account → *Membership details*.
 5. Sur GitHub, *Settings → Secrets and variables → Actions*, ajoute :
