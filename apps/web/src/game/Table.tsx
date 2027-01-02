@@ -383,6 +383,7 @@ function TableView({ snap, source, onExit, onReplay }: { snap: GameSnapshot; sou
                   }}
                 >
                   <CardFace card={t.card} />
+                  {winning && <span className="win-tag">Remporte</span>}
                 </motion.div>
               );
             })}

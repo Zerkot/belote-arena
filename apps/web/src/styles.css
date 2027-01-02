@@ -493,9 +493,7 @@ input {
   width: var(--cw);
   height: var(--ch);
 }
-.trick-card.winning .card {
-  box-shadow: 0 0 0 3px var(--gold), 0 10px 22px -6px rgba(0, 0, 0, 0.6);
-}
+
 .turned {
   position: absolute;
   left: calc(var(--cw) * -0.5);
@@ -2970,9 +2968,7 @@ input {
 .hand-card.playable .card {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 8px 18px -4px rgba(0, 0, 0, 0.6);
 }
-.trick-card.winning .card {
-  box-shadow: 0 0 0 3px #f7d046, 0 10px 22px -6px rgba(0, 0, 0, 0.6);
-}
+
 .bidpanel {
   border-radius: 10px;
   background: #1f2538;
@@ -3216,7 +3212,7 @@ input {
 }
 .cg.win {
   color: #fff;
-  border-bottom: 2px solid #f7d046;
+  border-bottom: 2px solid #ffffff;
 }
 .ts-list .w {
   color: #d5d9e8;
@@ -3508,7 +3504,7 @@ input {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .td-card.win .td-face .card {
-  box-shadow: 0 0 0 2px #f7d046, 0 2px 6px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 .td-name {
   max-width: calc(var(--cw) * 1.6);
@@ -5040,4 +5036,25 @@ input {
     font-size: 11px;
     padding: 1px 7px 1px 5px;
   }
+}
+
+/* ---------------------------------------------------------------- carte qui remporte le pli
+   Blanc (et non doré) : le doré/ambre est réservé aux atouts. */
+.trick-card.winning .card {
+  box-shadow: 0 0 0 3px #ffffff, 0 0 18px 3px rgba(255, 255, 255, 0.45), 0 10px 22px -6px rgba(0, 0, 0, 0.6);
+}
+.win-tag {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(var(--ch) * -0.08);
+  translate: -50% 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1b1d26;
+  font: 800 11px/1.5 var(--ui);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
